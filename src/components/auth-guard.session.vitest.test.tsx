@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthGuard } from "./auth-guard";
 import { useAuth as useAuthStore } from "@/lib/auth-store";
@@ -28,11 +28,12 @@ vi.mock("@/hooks/useTokenExpiry", () => ({
 
 describe("AuthGuard session expiry", () => {
   afterEach(() => {
-    replace.mockClear();
+    cleanup();
     authState.token = null;
     authState.restoring = false;
     useAuthStore.getState().forgetWallet();
     useAuthStore.getState().setRestoreStatus("settled");
+    replace.mockClear();
   });
 
   it("shows the Freighter re-auth dialog and does not redirect", async () => {
