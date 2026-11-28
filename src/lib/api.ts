@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { API_URL } from "./constants";
 import { getToken, useAuth } from "./auth-store";
+import { clearClientSession } from "./sessionMonitor";
 import { useWalletStore } from "./wallet-store";
 import {
   ApiRequestError,
@@ -160,6 +161,7 @@ async function refreshAccessToken(): Promise<string | null> {
       if (typeof data.token !== "string" || data.token.length === 0 || !user) {
         return null;
       }
+      if (getToken() !== current) return null;
       useAuth.getState().setSession(data.token, user);
       expiryHandled = false;
       return data.token;
@@ -177,17 +179,14 @@ async function refreshAccessToken(): Promise<string | null> {
 }
 
 /**
- * Drop the in-memory session exactly once. `clear()` resets the expired
- * flag, so the flag is set again afterwards — that is what the re-auth
- * dialog subscribes to. The wallet store is disconnected in the same turn
- * so signed actions cannot keep using a dead SEP-10 session.
+ * Reset the wallet and account-specific stores before showing the re-auth
+ * dialog. A refresh failure must leave the same clean state as a logout.
  */
 function markSessionExpired(): void {
   if (expiryHandled) return;
   expiryHandled = true;
-  const auth = useAuth.getState();
-  auth.clear();
-  auth.setSessionExpired(true);
+  clearClientSession();
+  useAuth.getState().setSessionExpired(true);
   useWalletStore.getState().setConnected(false);
   onSessionExpired?.();
 }
@@ -209,7 +208,7 @@ async function recoverUnauthorized(
     const next = await refreshAccessToken();
     if (next) return next;
   }
-  markSessionExpired();
+  if (getToken() === sentToken) markSessionExpired();
   return null;
 }
 
