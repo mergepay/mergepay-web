@@ -49,6 +49,9 @@ vi.mock("@/components/layout/BottomNav", () => ({
 vi.mock("@/components/CommandPalette", () => ({
   CommandPalette: () => null,
 }));
+vi.mock("@/components/ui/theme-toggle", () => ({
+  ThemeToggle: () => null,
+}));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
