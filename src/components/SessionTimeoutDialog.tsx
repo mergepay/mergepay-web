@@ -1,62 +1,59 @@
-"client";
+"use client";
 
-import React from "react";
-import { Clock, AlertTriangle } from "lucide-react";
-import { AccessibleDialog } from "@/components/ui/AccessibleDialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { AlertTriangle } from "lucide-react";
 
-export interface SessionTimeoutDialogProps {
+interface SessionTimeoutDialogProps {
   open: boolean;
-  remainingSeconds?: number;
-  onContinue?: () => void;
-  onLogout?: () => void;
+  /** Seconds left before the idle session is locked. */
+  secondsRemaining?: number;
+  onContinue: () => void;
+  onLogout: () => void;
 }
 
 export function SessionTimeoutDialog({
   open,
-  remainingSeconds = 120,
+  secondsRemaining,
   onContinue,
   onLogout,
 }: SessionTimeoutDialogProps) {
-  const minutes = Math.floor(remainingSeconds / 60);
-  const secs = remainingSeconds % 60;
-  const timeDisplay = `${minutes}:${secs < 10 ? "0" : ""}${secs}`;
+  const remaining =
+    typeof secondsRemaining === "number"
+      ? Math.max(0, Math.ceil(secondsRemaining))
+      : null;
 
   return (
-    <AccessibleDialog
-      isOpen={open}
-      onClose={onContinue || (() => {})}
-      title="Session Inactivity Warning"
+    <Dialog
+      open={open}
+      onClose={() => {}}
+      title="Session Expiring"
+      description="Your session will expire soon due to inactivity."
       dismissible={false}
     >
-      <div className="flex flex-col gap-4 py-2">
-        <div className="flex items-center gap-3 p-4 rounded-xl bg-tangerine-pale border-2 border-ink text-ink">
-          <AlertTriangle className="h-6 w-6 shrink-0 text-tangerine-dark" />
-          <p className="text-sm font-medium">
-            Your session is about to expire due to inactivity to protect your wallet. You will be logged out in{" "}
-            <span className="font-mono font-bold text-base">
-              {timeDisplay}
+      <div className="space-y-4">
+        <div className="flex items-start gap-3">
+          <AlertTriangle
+            className="mt-0.5 h-5 w-5 flex-shrink-0 text-flamingo"
+            aria-hidden="true"
+          />
+          <p className="text-sm text-ink">
+            You&apos;ve been inactive for a while. Your session will lock in{" "}
+            <span className="font-bold" aria-live="polite">
+              {remaining === null
+                ? "less than a minute"
+                : `${remaining} second${remaining === 1 ? "" : "s"}`}
             </span>
-            .
+            . Would you like to continue your session or sign out now?
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3 justify-end pt-2">
-          <Button
-            variant="outline"
-            onClick={onLogout}
-            className="w-full sm:w-auto"
-          >
-            Log out now
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" onClick={onLogout}>
+            Log Out
           </Button>
-          <Button
-            variant="primary"
-            onClick={onContinue}
-            className="w-full sm:w-auto"
-          >
-            Stay signed in
-          </Button>
+          <Button onClick={onContinue}>Continue Session</Button>
         </div>
       </div>
-    </AccessibleDialog>
+    </Dialog>
   );
 }

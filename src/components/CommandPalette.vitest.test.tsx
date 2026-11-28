@@ -82,10 +82,13 @@ describe("CommandPalette", () => {
 
   it("executes navigation on Enter", async () => {
     const { onClose } = renderCommandPalette();
-    await waitFor(() => {
-      const input = screen.getByLabelText(/search navigation/i) as HTMLInputElement;
-      input.blur();
-    });
+    const input = screen.getByLabelText(/search navigation/i) as HTMLInputElement;
+    // Wait for the palette's own requestAnimationFrame focus to land before
+    // blurring. Blurring mid-flight let the frame re-focus the input, after
+    // which the Enter keydown was (correctly) swallowed as typing.
+    await waitFor(() => expect(input).toHaveFocus());
+    input.blur();
+    expect(input).not.toHaveFocus();
 
     triggerKey("Enter");
     await waitFor(() => {
@@ -135,5 +138,31 @@ describe("CommandPalette", () => {
     expect(onClose).not.toHaveBeenCalled();
 
     document.body.removeChild(editable);
+  });
+
+  // #813: the palette's shortcuts must not exist while it is closed, or they
+  // swallow Enter/Tab/arrows for every other control in the app.
+  it.each(["Enter", "Tab", "ArrowDown", "ArrowUp", "n"])(
+    "leaves %j alone for the rest of the app while closed",
+    (key) => {
+      renderCommandPalette(false);
+      const button = document.createElement("button");
+      document.body.appendChild(button);
+      button.focus();
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(mockPush).not.toHaveBeenCalled();
+      document.body.removeChild(button);
+    }
+  );
+
+  it("stops claiming keys once it closes", () => {
+    const view = renderCommandPalette(true);
+    view.rerender(<CommandPalette open={false} onClose={view.onClose} />);
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    document.body.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });

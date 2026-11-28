@@ -1,42 +1,31 @@
-"client";
+"use client";
 
-import React, { useCallback } from "react";
-import { useInactivityTimeout } from "@/hooks/useInactivityTimeout";
-import { SessionTimeoutDialog } from "@/components/SessionTimeoutDialog";
-import { useWalletStore } from "@/lib/wallet-store";
-import { toast } from "sonner";
+import React from "react";
+import { useWallet } from "@/lib/hooks/use-wallet";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 
-export function SessionTimeoutProvider({ children }: { children: React.ReactNode }) {
-  const setConnected = useWalletStore((state) => state.setConnected);
-  const isConnected = useWalletStore((state) => state.isConnected);
+export function SessionTimeoutProvider() {
+  const { isExpired, reconnect } = useWallet();
 
-  const handleTimeout = useCallback(() => {
-    try {
-      setConnected(false);
-      localStorage.removeItem("mergepay_auth_token");
-      sessionStorage.clear();
-      toast.error("Session terminated due to inactivity for security.");
-    } catch (e) {
-      console.error("Failed to clear session state on timeout:", e);
-    }
-  }, [setConnected]);
-
-  const { showWarning, remainingSeconds, extendSession } = useInactivityTimeout({
-    enabled: Boolean(isConnected),
-    timeoutMs: 15 * 60 * 1000,
-    warningMs: 2 * 60 * 1000,
-    onTimeout: handleTimeout,
-  });
+  if (!isExpired) {
+    return null;
+  }
 
   return (
-    <>
-      {children}
-      <SessionTimeoutDialog
-        open={showWarning}
-        remainingSeconds={remainingSeconds}
-        onContinue={extendSession}
-        onLogout={handleTimeout}
-      />
-    </>
+    <div className="bg-amber-500 text-slate-950 px-4 py-3 shadow-md flex items-center justify-between sticky top-0 z-50">
+      <div className="flex items-center space-x-2">
+        <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+        <span className="text-sm font-medium">
+          Freighter wallet session expired or authorization was lost. Please reconnect to continue.
+        </span>
+      </div>
+      <button
+        onClick={() => reconnect()}
+        className="bg-slate-950 text-white px-3 py-1.5 rounded text-xs font-semibold hover:bg-slate-800 transition-colors flex items-center space-x-1"
+      >
+        <RefreshCw className="w-3.5 h-3.5 mr-1" />
+        Reconnect
+      </button>
+    </div>
   );
 }

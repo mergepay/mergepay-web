@@ -27,7 +27,7 @@ describe("CopyButton", () => {
 
     render(<CopyButton text="test-hash" what="transaction hash" />);
     const button = screen.getByRole("button");
-    
+
     fireEvent.click(button);
 
     await waitFor(() => {

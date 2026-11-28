@@ -56,10 +56,12 @@ describe("Dialog Focus Trap and Accessibility", () => {
       expect(btnOne).toHaveFocus();
     });
 
-    // Tab to next button
-    fireEvent.keyDown(window, { key: "Tab", shiftKey: false });
+    const firstControl = screen.getByRole("button", { name: "Close Trap Dialog" });
     btnTwo.focus();
-    expect(document.activeElement).toBe(btnTwo);
+    fireEvent.keyDown(btnTwo, { key: "Tab" });
+    expect(firstControl).toHaveFocus();
+    fireEvent.keyDown(firstControl, { key: "Tab", shiftKey: true });
+    expect(btnTwo).toHaveFocus();
 
     // Escape key triggers dismissal
     fireEvent.keyDown(window, { key: "Escape" });
