@@ -186,7 +186,7 @@ describe("useDeleteExpenseMutation — optimistic deletion (#375)", () => {
       await result.current.mutateAsync("exp-1");
     });
 
-    expect(toast.success).toHaveBeenCalledWith("Expense deleted");
+    expect(toast.success).toHaveBeenCalledWith("Expense deleted successfully");
   });
 
   it("handles a missing cache entry gracefully (no crash)", async () => {

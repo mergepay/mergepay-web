@@ -281,7 +281,7 @@ export function useDeleteExpenseMutation(groupId: string) {
 
   return useMutation({
     mutationFn: async (expenseId: string): Promise<void> => {
-      await api.deleteExpense(groupId, expenseId);
+      await api.deleteExpense(expenseId);
     },
 
     onMutate: async (expenseId: string) => {
