@@ -36,6 +36,10 @@ describe("Settlement & Transaction ErrorBoundary (#724)", () => {
     );
 
     expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+    const details = screen.getByRole("button", { name: /show error details/i });
+    expect(details).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText(/Freighter wallet disconnected mid-flow during settlement/i)).not.toBeInTheDocument();
+    fireEvent.click(details);
     expect(
       screen.getByText(/Freighter wallet disconnected mid-flow during settlement/i)
     ).toBeInTheDocument();
