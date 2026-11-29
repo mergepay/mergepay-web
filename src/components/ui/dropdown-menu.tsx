@@ -83,7 +83,7 @@ const TYPEAHEAD_RESET_MS = 500;
 
 function menuItems(menu: HTMLElement | null): HTMLElement[] {
   if (!menu) return [];
-  return Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+  return Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"]'));
 }
 
 function itemStates(items: HTMLElement[]): MenuItemState[] {
