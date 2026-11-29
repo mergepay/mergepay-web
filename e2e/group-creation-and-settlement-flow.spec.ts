@@ -56,7 +56,7 @@ test.describe('Group creation, member addition, expense entry, and settlement in
       await route.fulfill({
         status: 200,
         contentType: 'json',
-        body: JSON.stringify({ transaction: 'AAAA...' }),
+        body: JSON.stringify({ transaction: 'AAAA...', networkPassphrase: NETWORK_PASSPHRASE }),
       });
     });
 
@@ -64,7 +64,16 @@ test.describe('Group creation, member addition, expense entry, and settlement in
       await route.fulfill({
         status: 200,
         contentType: 'json',
-        body: JSON.stringify({ token: 'mock-jwt-token', user: { publicKey: MOCK_PUBLIC_KEY } }),
+        body: JSON.stringify({
+          token: 'mock-jwt-token',
+          user: {
+            id: 'user-1',
+            stellarPublicKey: MOCK_PUBLIC_KEY,
+            displayName: 'Test User',
+            avatarUrl: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        }),
       });
     });
 
