@@ -4,8 +4,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { LogoMark } from "./logo";
-import { isSessionExpired } from "@/lib/api";
 import { SessionExpiryDialog } from "./session-expiry-dialog";
+import { useAuth as useAuthStore } from "@/lib/auth-store";
 import { useTokenExpiry } from "@/hooks/useTokenExpiry";
 
 /**
@@ -15,17 +15,11 @@ import { useTokenExpiry } from "@/hooks/useTokenExpiry";
  * The redirect must not fire while a restore is in flight — bouncing a
  * still-connected wallet to the login screen is exactly the confusing
  * state this guard exists to avoid.
- *
- * Idle-timeout handling lives in the app layout (`useIdleSession` +
- * `SessionTimeoutDialog`). This guard used to mount a second, competing idle
- * timer at 13 minutes, so a user could be shown two different expiry dialogs
- * at once. The guard now owns only the two expiry paths that belong to auth
- * itself: the proactive JWT `exp` watcher and the reactive 401 dialog.
  */
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { token, restoring, logout } = useAuth();
-  const router = useRouter();
-  const expired = isSessionExpired();
+  const { replace } = useRouter();
+  const sessionExpired = useAuthStore((s) => s.sessionExpired);
 
   // Proactive, `exp`-claim-driven session timeout (#393): sign out right as
   // the token expires even if no network call surfaces a 401. Defined with
@@ -33,13 +27,21 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // on unrelated re-renders.
   useTokenExpiry({
     onExpire: () => {
-      void logout().then(() => router.replace("/login"));
+      void logout().then(() => replace("/login"));
     },
   });
 
   useEffect(() => {
-    if (!restoring && !token) router.replace("/login");
-  }, [restoring, token, router]);
+    // The expired flag owns the screen until the user re-signs. Redirecting
+    // to /login here would fight that dialog and bounce the route on every
+    // 401 that follows.
+    if (sessionExpired) return;
+    if (!restoring && !token) replace("/login");
+  }, [restoring, token, replace, sessionExpired]);
+
+  if (sessionExpired) {
+    return <SessionExpiryDialog />;
+  }
 
   if (restoring || !token) {
     return (
@@ -58,15 +60,6 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // If the session is expired, we still render the children (so forms aren't lost),
-  // but we overlay the expiry dialog to force re-auth.
-  //
-  // Inactivity locking lives in the route-group layout (#910), which owns the
-  // single idle timer and swaps this guard out for its own re-auth screen.
-  return (
-    <>
-      {children}
-      {expired && <SessionExpiryDialog />}
-    </>
-  );
+  // The app layout owns the idle warning and lock for authenticated routes.
+  return <>{children}</>;
 }
