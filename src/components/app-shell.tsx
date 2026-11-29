@@ -19,6 +19,7 @@ import { Logo, LogoMark } from "./logo";
 import { Avatar } from "./ui/avatar";
 import { Badge } from "./ui/badge";
 import { WalletDisconnectedBanner } from "./layout/wallet-disconnected-banner";
+import { NetworkMismatchBanner } from "./wallet/network-mismatch-banner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useWalletScopedCache } from "@/lib/queries";
@@ -28,6 +29,7 @@ import { shortKey } from "@/lib/format";
 import { useDialogFocus } from "./ui/useDialogFocus";
 
 import { HorizonHealthIndicator } from "./HorizonHealthIndicator";
+import { ThemeToggle } from "./ui/theme-toggle";
 import { OfflineSyncBanner } from "./OfflineSyncBanner";
 import { OfflineBanner } from "./OfflineBanner";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
@@ -130,7 +132,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
       <div className="space-y-2 px-3 pb-3">
-        <HorizonHealthIndicator className="w-full justify-between" />
+        <div className="flex items-center justify-between gap-2">
+          <HorizonHealthIndicator className="w-full justify-between" />
+          <ThemeToggle />
+        </div>
         <WalletStatusPanel status={walletStatus} onRefresh={refreshWallet} />
       </div>
       {user && (
@@ -176,6 +181,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Logo markSize={30} />
         </Link>
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           <HorizonHealthIndicator />
           <Badge tone={walletStatus.tone}>{walletStatus.label}</Badge>
           <button
@@ -203,7 +209,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
               aria-hidden="true"
-              className="absolute inset-0 bg-ink/60"
+              className="absolute inset-0 bg-surface/60"
             />
             <motion.div
               ref={drawerRef}
@@ -238,6 +244,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Persistent reconnect prompt while the Freighter wallet is
             disconnected; also hosts the connection poll. */}
         <WalletDisconnectedBanner />
+        {/* App-wide prompt when Freighter points at a different network than
+            NEXT_PUBLIC_STELLAR_NETWORK; signing controls stay blocked via
+            `walletStatus.canSign` (#908). */}
+        <NetworkMismatchBanner
+          status={walletStatus}
+          onRefresh={refreshWallet}
+        />
         <OfflineBanner />
         <OfflineSyncBanner />
         <div className="mx-auto max-w-5xl px-4 py-6 md:px-8 md:py-10">

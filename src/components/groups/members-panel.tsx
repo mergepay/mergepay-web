@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { InviteMemberModal } from "./InviteMemberModal";
+import { GroupQRCode } from "./GroupQRCode";
 import { GroupInviteModal } from "./GroupInviteModal";
 import {
   useArchiveGroup,
@@ -128,6 +129,7 @@ export function MembersPanel({
 
   return (
     <div className="space-y-6">
+      <GroupQRCode inviteUrl={typeof window !== "undefined" ? `${window.location.origin}/join/${detail.group.id}` : ""} />
       <div className="flex items-center justify-between">
         <h3
           ref={headingRef}

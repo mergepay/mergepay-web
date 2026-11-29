@@ -69,6 +69,8 @@ export interface DropdownMenuProps {
   menuClassName?: string;
   /** Observes open/close, e.g. for analytics or to sync a parent. */
   onOpenChange?: (open: boolean) => void;
+  /** Prevent body scroll while the menu is open. */
+  lockScroll?: boolean;
 }
 
 interface MenuContextValue {
@@ -81,7 +83,7 @@ const TYPEAHEAD_RESET_MS = 500;
 
 function menuItems(menu: HTMLElement | null): HTMLElement[] {
   if (!menu) return [];
-  return Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+  return Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"]'));
 }
 
 function itemStates(items: HTMLElement[]): MenuItemState[] {
@@ -100,6 +102,7 @@ export function DropdownMenu({
   className,
   menuClassName,
   onOpenChange,
+  lockScroll = false,
 }: DropdownMenuProps) {
   const [open, setOpenState] = useState(false);
   // Which item to focus once the menu has rendered: first, last, or none.
@@ -171,6 +174,16 @@ export function DropdownMenu({
     },
     []
   );
+
+  useEffect(() => {
+    if (!lockScroll) return;
+    if (open) {
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = "";
+      };
+    }
+  }, [open, lockScroll]);
 
   function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (disabled) return;
