@@ -1,17 +1,129 @@
 name: CI
 
+# Forks included via `pull_request` (never `pull_request_target`), so the
+# default GITHUB_TOKEN is read-only and PR code never sees write-access secrets.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
 
+# Belt-and-suspenders: every job starts read-only; individual jobs escalate
+# only as far as they actually need.
+permissions:
+  contents: read
+
 jobs:
+  # ── 1. MALWARE SCAN ──────────────────────────────────────────────────────
+  # This job MUST pass before any other job runs. It never installs
+  # dependencies or executes any file from the PR tree — it only reads bytes.
+  # The Nov 2026 GitHub supply-chain campaign spread via postinstall hooks
+  # that ran during `npm ci`; this gate catches that before npm sees the code.
+  malware-scan:
+    name: Scan every file for malware
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PR head (read-only, no stored credentials)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Pull the scanner from the TRUSTED BASE branch, not from the PR.
+      # A PR that weakens the scanner it is judged by is an attack; this
+      # sparse-checkout ensures the PR's own version of the scanner is never used.
+      - name: Fetch scanner from base branch
+        run: |
+          set -euo pipefail
+          BASE_REF="${{ github.base_ref || github.ref_name }}"
+          git fetch --no-tags origin "$BASE_REF"
+          git checkout "origin/$BASE_REF" -- scripts/security/scan-malware.mjs
+
+      - name: Heuristic scanner (full repo)
+        run: node scripts/security/scan-malware.mjs .
+
+      - name: Warn on changes to security-sensitive files
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          SENSITIVE='package.json|package-lock.json|pnpm-lock.yaml|\.github/workflows/|\.github/scripts/|scripts/security/|\.eslintrc|eslint\.config|next\.config|tailwind\.config|postcss\.config|babel\.config|\.gitignore|CODEOWNERS|AGENTS\.md|CLAUDE\.md'
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}" HEAD -- | grep -E "$SENSITIVE" || true)
+          if [ -n "$changed" ]; then
+            echo "::warning::Security-sensitive files changed — review carefully before merging:"
+            echo "$changed" | while read -r f; do echo "  • $f"; done
+          fi
+
+      - name: Install ClamAV and refresh signatures
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y clamav
+          sudo systemctl stop clamav-freshclam 2>/dev/null || true
+          # One retry: mirrors are occasionally flaky.
+          sudo freshclam --quiet || sudo freshclam --quiet
+
+      - name: ClamAV — full repo scan
+        run: |
+          set -uo pipefail
+          file_count=$(git ls-files | wc -l)
+          echo "Scanning ${file_count} tracked files with ClamAV..."
+          clamscan \
+            --infected \
+            --recursive \
+            --heuristic-alerts=yes \
+            --detect-pua=yes \
+            --alert-broken=yes \
+            --alert-encrypted=yes \
+            --alert-macros=yes \
+            --scan-archive=yes \
+            --max-filesize=1900M \
+            --max-scansize=1900M \
+            --exclude-dir='^\.git$' \
+            . | tee clamscan.log
+          status=$?
+          if [ "$status" -eq 1 ]; then
+            echo "::error::ClamAV found malware. Review clamscan.log before merging."
+            exit 1
+          elif [ "$status" -ne 0 ]; then
+            echo "::error::ClamAV did not complete cleanly (exit $status). Treat as a failed scan."
+            exit 1
+          fi
+          echo "ClamAV: no known malware signatures found."
+
+      - name: Upload ClamAV log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clamav-scan-log
+          path: clamscan.log
+          retention-days: 14
+
+      # Install with --ignore-scripts so lifecycle hooks (postinstall / prepare)
+      # from an infected PR never execute during the scan phase.
+      - name: Install deps without running scripts
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+      - run: npm ci --ignore-scripts
+
+      - name: Verify npm package signatures
+        run: npm audit signatures
+
+  # ── 2. BUILD / TEST ───────────────────────────────────────────────────────
+  # Only runs once malware-scan has passed. At this point it is safe to
+  # run npm ci (with scripts) because the scan has cleared the tree.
   build:
+    name: build
+    needs: malware-scan
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20.x

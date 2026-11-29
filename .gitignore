@@ -39,3 +39,10 @@ test-results/
 playwright-report/
 blob-report/
 
+# editor config (must not be committed — auto-tasks can execute code on open)
+.vscode/
+.idea/
+
+# node_modules (belt-and-suspenders guard)
+node_modules/
+
