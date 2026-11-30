@@ -24,7 +24,9 @@ yarn-error.log*
 
 # local env files
 .env
+.env.*
 .env*.local
+!.env.example
 
 # vercel
 .vercel
@@ -38,4 +40,11 @@ next-env.d.ts
 test-results/
 playwright-report/
 blob-report/
+
+# editor config (must not be committed — auto-tasks can execute code on open)
+.vscode/
+.idea/
+
+# node_modules (belt-and-suspenders guard)
+node_modules/
 
