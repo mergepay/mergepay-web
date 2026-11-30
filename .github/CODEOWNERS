@@ -1,0 +1,28 @@
+# CODEOWNERS — changes to these paths require review from the security owner.
+# Syntax: <pattern> <owner>
+# GitHub enforces this: a PR that modifies a matched path cannot be merged
+# until the listed owner approves, even if other CI is green.
+
+# CI and scanner — the malware gate
+.github/workflows/              @Cjay-Cyber-2
+.github/scripts/                @Cjay-Cyber-2
+scripts/security/               @Cjay-Cyber-2
+
+# Security policy documents
+AGENTS.md                       @Cjay-Cyber-2
+CLAUDE.md                       @Cjay-Cyber-2
+.github/CODEOWNERS              @Cjay-Cyber-2
+
+# Dependency manifests — lifecycle-script injection surface
+package.json                    @Cjay-Cyber-2
+package-lock.json               @Cjay-Cyber-2
+
+# Gitignore — must keep .vscode/, .idea/, node_modules/
+.gitignore                      @Cjay-Cyber-2
+
+# Build/lint configs that run code
+next.config.*                   @Cjay-Cyber-2
+eslint.config.*                 @Cjay-Cyber-2
+.eslintrc*                      @Cjay-Cyber-2
+postcss.config.*                @Cjay-Cyber-2
+tailwind.config.*               @Cjay-Cyber-2
