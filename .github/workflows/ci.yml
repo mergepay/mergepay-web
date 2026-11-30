@@ -34,12 +34,20 @@ jobs:
       # Pull the scanner from the TRUSTED BASE branch, not from the PR.
       # A PR that weakens the scanner it is judged by is an attack; this
       # sparse-checkout ensures the PR's own version of the scanner is never used.
+      # Bootstrap exception: if the scanner does not exist on the base branch yet
+      # (i.e. this is the PR that first introduces it), fall back to the PR copy
+      # and emit a warning so the reviewer knows. After this merges, every future
+      # PR will always use the base-branch copy.
       - name: Fetch scanner from base branch
         run: |
           set -euo pipefail
           BASE_REF="${{ github.base_ref || github.ref_name }}"
           git fetch --no-tags origin "$BASE_REF"
-          git checkout "origin/$BASE_REF" -- scripts/security/scan-malware.mjs
+          if git cat-file -e "origin/$BASE_REF:scripts/security/scan-malware.mjs" 2>/dev/null; then
+            git checkout "origin/$BASE_REF" -- scripts/security/scan-malware.mjs
+          else
+            echo "::warning::Scanner not found on base branch — using PR copy (bootstrap only). After this PR merges, all future scans will use the base-branch copy."
+          fi
 
       - name: Heuristic scanner (full repo)
         run: node scripts/security/scan-malware.mjs .
