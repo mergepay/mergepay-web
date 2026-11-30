@@ -13,6 +13,7 @@ import {
 import { PageHeader } from "@/components/app-shell";
 import { HistoryFilterBar } from "@/components/history/HistoryFilterBar";
 import { TransactionFilter, type AssetFilter, type StatusFilter } from "@/components/history/TransactionFilter";
+import { ExportFilteredCsvButton } from "@/components/history/ExportFilteredCsvButton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
@@ -128,13 +129,15 @@ export default function HistoryPage() {
       kindItems.filter(({ type, item }) => {
         const row = toHistoryRow({ type, ...item });
         if (!matchesHistoryFilters(row, filters)) return false;
-        if (selectedAsset !== "ALL" && row.assetCode !== selectedAsset) return false;
+        if (!matchesHistoryFilters(row, {
+          assetCode: selectedAsset === "ALL" ? undefined : selectedAsset,
+          fromDate: startDate,
+          toDate: endDate,
+        })) return false;
         if (selectedStatus !== "ALL") {
           if (type === "settlement" && item.status.toUpperCase() !== selectedStatus) return false;
           if (type === "expense" && selectedStatus === "PENDING") return false;
         }
-        if (startDate && new Date(row.createdAt) < new Date(startDate)) return false;
-        if (endDate && new Date(row.createdAt) > new Date(endDate + "T23:59:59")) return false;
         return true;
       }),
     [kindItems, filters, selectedAsset, selectedStatus, startDate, endDate]
@@ -164,6 +167,7 @@ export default function HistoryPage() {
   }
 
   function handleResetFilters() {
+    setCurrentPage(1);
     setFilters({ kind: filter });
     setSelectedAsset("ALL");
     setSelectedStatus("ALL");
@@ -187,17 +191,13 @@ export default function HistoryPage() {
               >
                 <RefreshCcw className="h-4 w-4" /> Refresh
               </Button>
-              <Button
-                variant="outline"
-                disabled={filteredItems.length === 0}
-                onClick={() => exportHistoryCsv(
-                  filteredItems.filter((entry) => entry.type === "expense").map((entry) => entry.item as typeof expenses[number]),
-                  filteredItems.filter((entry) => entry.type === "settlement").map((entry) => entry.item as typeof settlements[number])
-                )}
-                aria-label="Export filtered history as CSV"
-              >
-                <FileDown className="h-4 w-4" /> Export CSV
-              </Button>
+              <ExportFilteredCsvButton
+                items={filteredItems}
+                assetCode={selectedAsset}
+                startDate={startDate}
+                endDate={endDate}
+                filtered={searching}
+              />
               <GroupExportMenu
                 groupId="all"
                 expenses={expenses}
@@ -228,16 +228,31 @@ export default function HistoryPage() {
 
       {hasData && (
         <div className="space-y-4 mb-6">
-          <HistoryFilterBar value={filters} onChange={setFilters} />
+          <HistoryFilterBar value={filters} onChange={(next) => {
+            setFilters(next);
+            setCurrentPage(1);
+          }} />
           <TransactionFilter
             selectedAsset={selectedAsset}
-            onAssetChange={setSelectedAsset}
+            onAssetChange={(asset) => {
+              setSelectedAsset(asset);
+              setCurrentPage(1);
+            }}
             selectedStatus={selectedStatus}
-            onStatusChange={setSelectedStatus}
+            onStatusChange={(status) => {
+              setSelectedStatus(status);
+              setCurrentPage(1);
+            }}
             startDate={startDate}
-            onStartDateChange={setStartDate}
+            onStartDateChange={(date) => {
+              setStartDate(date);
+              setCurrentPage(1);
+            }}
             endDate={endDate}
-            onEndDateChange={setEndDate}
+            onEndDateChange={(date) => {
+              setEndDate(date);
+              setCurrentPage(1);
+            }}
             onReset={handleResetFilters}
           />
         </div>

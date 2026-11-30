@@ -1,5 +1,7 @@
 "use client";
 
+import { CurrencyTicker } from "@/components/CurrencyTicker";
+
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Clock, Loader2, Lock, PenLine, Plug, QrCode, RefreshCcw, Send, ShieldX, Wallet } from "lucide-react";
@@ -19,7 +21,12 @@ import { formatMoney } from "@/lib/format";
 import { connectWallet, signXdr, WalletError, WalletErrorCode, NotInstalledMessage } from "@/lib/stellar";
 import { useWalletStatus } from "@/hooks/useWalletStatus";
 import { WalletPrerequisiteNotice } from "@/components/wallet/wallet-status";
-import { useConfirmSettlement, useSettlementCacheRefresh, useSettlementStatus } from "@/lib/queries";
+import {
+  useConfirmSettlement,
+  useSettleExpense,
+  useSettlementCacheRefresh,
+  useSettlementStatus,
+} from "@/lib/queries";
 import { classifySettlementError, isAmbiguousSubmissionError, transactionHashFromXdr } from "@/lib/stellar/transactions";
 import { useHorizonConfirmationFallback } from "@/hooks/useHorizonConfirmationFallback";
 import { notifySettlementFailure, notifySettlementStatusUnknown } from "@/lib/settlementToasts";
@@ -209,6 +216,7 @@ export function SettleDialog({
   onSettled?: () => void;
 }) {
   const confirm = useConfirmSettlement(groupId);
+  const settleExpense = useSettleExpense(groupId);
   const [settlementId, setSettlementId] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("review");
   const [txHash, setTxHash] = useState<string | null>(null);
@@ -351,9 +359,12 @@ export function SettleDialog({
     let localHash: string | null = null;
     try {
       const intent = target.expenseId
-        ? await api.settleExpense(target.expenseId, {
-            assetCode: target.assetCode,
-            assetIssuer: target.assetIssuer,
+        ? await settleExpense.mutateAsync({
+            expenseId: target.expenseId,
+            data: {
+              assetCode: target.assetCode,
+              assetIssuer: target.assetIssuer,
+            },
           })
         : await api.createSettlement(groupId, {
             toUserId: target.to.id,
@@ -487,6 +498,7 @@ export function SettleDialog({
   >
     <div className="space-y-5">
       <div className="rounded-2xl border-3 border-ink bg-paper p-5"><div className="flex items-center justify-between"><span className="font-display text-xs uppercase tracking-widest text-ink/50">Paying</span><AssetBadge code={active.assetCode} /></div><div className="mt-3 flex items-center gap-3"><Avatar user={active.to} size="lg" /><div><p className="font-display text-lg uppercase tracking-tight">{active.to.displayName}</p><Money value={active.amount} assetCode={active.assetCode} className="text-2xl" /></div></div></div>
+      {step === "review" && <CurrencyTicker assetCode={active.assetCode} amount={active.amount} />}
       {step !== "review" && (
         <TxProgress
           steps={PROGRESS}

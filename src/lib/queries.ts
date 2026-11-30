@@ -49,10 +49,16 @@ import {
   calculateOptimisticActivityList,
 } from "./activity";
 import {
+  appendPendingInvite,
   applyOptimisticSettlement,
   buildOptimisticExpense,
+  buildPendingInvite,
+  findExpenseInCaches,
   insertOptimisticExpense,
+  patchOptimisticShareStatus,
   removeOptimisticExpense,
+  replacePendingInvite,
+  reverseOptimisticExpenseBalances,
 } from "./optimistic";
 
 export const qk = {
@@ -755,9 +761,48 @@ export function useRemoveMember(groupId: string) {
 }
 
 
+/**
+ * Create a shareable group invite (#812).
+ *
+ * The admin sees the invitation appear in the group's "pending invites"
+ * straight away: `onMutate` appends a placeholder to the cached group detail,
+ * `onError` restores the snapshot (both invite modals also surface the
+ * failure toast), and `onSuccess` swaps the placeholder for the server's
+ * invite so the code and expiry come from the canonical response.
+ */
 export function useCreateInvite(groupId: string) {
+  const qc = useQueryClient();
+
   return useMutation({
     mutationFn: (data: InviteRequest) => api.createInvite(groupId, data),
+
+    onMutate: async (data: InviteRequest) => {
+      const groupKey = qk.group(groupId);
+      // A refetch landing mid-request would otherwise drop the placeholder.
+      await qc.cancelQueries({ queryKey: groupKey });
+
+      const previousGroup = qc.getQueryData<GroupDetail>(groupKey);
+      const pending = buildPendingInvite({ groupId, request: data });
+
+      qc.setQueryData<GroupDetail>(groupKey, (old) =>
+        appendPendingInvite(old, pending)
+      );
+
+      return { previousGroup, pendingId: pending.id };
+    },
+
+    onError: (_err, _data, context) => {
+      if (context?.previousGroup) {
+        qc.setQueryData(qk.group(groupId), context.previousGroup);
+      }
+    },
+
+    onSuccess: ({ invite }, _data, context) => {
+      if (!context?.pendingId) return;
+      qc.setQueryData<GroupDetail>(qk.group(groupId), (old) =>
+        replacePendingInvite(old, context.pendingId, invite)
+      );
+    },
   });
 }
 
@@ -972,47 +1017,76 @@ export function useDeleteExpense(groupId: string) {
     onMutate: async (expenseId: string) => {
       const expensesKey = qk.expenses(groupId);
       const activityKey = qk.activity(groupId);
+      const balancesKey = qk.balances(groupId);
 
       // Cancel in-flight refetches so they don't overwrite the removal.
       await Promise.all([
         qc.cancelQueries({ queryKey: expensesKey }),
         qc.cancelQueries({ queryKey: activityKey }),
+        qc.cancelQueries({ queryKey: balancesKey }),
       ]);
+
+      await qc.cancelQueries({ queryKey: qk.history });
 
       // Snapshot everything we touch so onError can roll back cleanly.
       const previousExpenses = qc.getQueriesData({ queryKey: expensesKey });
+      const previousHistory = qc.getQueriesData({ queryKey: qk.history });
       const previousActivity = qc.getQueryData<GroupActivityResponse>(activityKey);
+      const previousBalances = qc.getQueryData<BalancesResponse>(balancesKey);
+
+      // Balance summaries derive from the expense list, so reverse this
+      // expense's contribution immediately too (#818).
+      const removed = findExpenseInCaches(previousExpenses, expenseId);
+      if (previousBalances && removed) {
+        qc.setQueryData<BalancesResponse>(balancesKey, (old) =>
+          old ? reverseOptimisticExpenseBalances(old, removed) : old
+        );
+      }
 
       // Remove the expense from every cache entry that holds it (flat +
-      // infinite variants handled by removeOptimisticExpense).
+      // infinite variants handled by removeOptimisticExpense), including the
+      // cross-group history feed (#892).
       qc.setQueriesData({ queryKey: expensesKey }, (old: unknown) =>
         removeOptimisticExpense(old, expenseId)
       );
+      qc.setQueriesData({ queryKey: qk.history }, (old: unknown) =>
+        removeOptimisticExpense(old, expenseId)
+      );
 
-      return { previousExpenses, previousActivity };
+      return { previousExpenses, previousHistory, previousActivity, previousBalances };
     },
 
     onError: (_err, _expenseId, context) => {
       // Put every cache entry back the way it was.
-      if (context?.previousExpenses) {
-        for (const [queryKey, queryData] of context.previousExpenses) {
+      for (const snapshot of [context?.previousExpenses, context?.previousHistory]) {
+        for (const [queryKey, queryData] of snapshot ?? []) {
           qc.setQueryData(queryKey, queryData);
         }
       }
       if (context?.previousActivity) {
         qc.setQueryData(qk.activity(groupId), context.previousActivity);
       }
+      if (context?.previousBalances) {
+        qc.setQueryData(qk.balances(groupId), context.previousBalances);
+      }
+      // The row has already reappeared via the rollback above; the toast is
+      // the only signal left that the delete did not happen (#906).
+      toast.error("Could not delete the expense. It has been restored.");
     },
 
     onSettled: () => {
       // Whether it succeeded or failed, let the server's view win.
       invalidate(expenseCacheKeys(groupId));
       qc.invalidateQueries({ queryKey: qk.activity(groupId) });
+      qc.invalidateQueries({ queryKey: qk.history });
     },
   });
 }
 
-export function useSettleExpense() {
+export function useSettleExpense(groupId?: string) {
+  const qc = useQueryClient();
+  const invalidate = useInvalidator();
+
   return useMutation({
     mutationFn: ({
       expenseId,
@@ -1021,6 +1095,56 @@ export function useSettleExpense() {
       expenseId: string;
       data?: SettleExpenseRequest;
     }) => api.settleExpense(expenseId, data),
+
+    // Mark the current user's share as `settling` as soon as the intent is
+    // requested, so the card reflects the in-flight payment without waiting
+    // for a refetch. Only this share is touched — co-participants keep their
+    // own status (#906).
+    onMutate: async ({ expenseId }) => {
+      const userId = useAuth.getState().user?.id;
+      if (!groupId || !userId) {
+        return { previousExpenses: [], previousHistory: [] };
+      }
+
+      const expensesKey = qk.expenses(groupId);
+      await Promise.all([
+        qc.cancelQueries({ queryKey: expensesKey }),
+        qc.cancelQueries({ queryKey: qk.history }),
+      ]);
+
+      const previousExpenses = qc.getQueriesData({ queryKey: expensesKey });
+      const previousHistory = qc.getQueriesData({ queryKey: qk.history });
+
+      qc.setQueriesData({ queryKey: expensesKey }, (old: unknown) =>
+        patchOptimisticShareStatus(old, expenseId, userId, "settling")
+      );
+      qc.setQueriesData({ queryKey: qk.history }, (old: unknown) =>
+        patchOptimisticShareStatus(old, expenseId, userId, "settling")
+      );
+
+      return { previousExpenses, previousHistory };
+    },
+
+    onError: (_err, _vars, context) => {
+      // Restore the exact pre-mutation snapshots on both the group list and
+      // the cross-group history feed.
+      for (const snapshot of [
+        context?.previousExpenses,
+        context?.previousHistory,
+      ]) {
+        for (const [queryKey, queryData] of snapshot ?? []) {
+          qc.setQueryData(queryKey, queryData);
+        }
+      }
+    },
+
+    onSettled: () => {
+      if (!groupId) return;
+      // A success changes the ledger/balance view; a failure re-syncs the
+      // rolled-back list with the server.
+      invalidate([...expenseCacheKeys(groupId), qk.history]);
+      qc.invalidateQueries({ queryKey: qk.activity(groupId) });
+    },
   });
 }
 
