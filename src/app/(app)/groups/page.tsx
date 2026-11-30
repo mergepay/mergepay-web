@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useDashboardPreferences } from "@/lib/use-dashboard-preferences";
+import { useAuth } from "@/hooks/useAuth";
 import Link from "next/link";
 import { Plus, Users, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,20 +11,37 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { GroupErrorBoundary } from "@/components/groups/GroupErrorBoundary";
 import { useGroups } from "@/lib/queries";
 import { orderGroupsByActive, useGroupStore } from "@/lib/group-store";
-import { CreateGroupDialog } from "@/components/groups/create-group-dialog";
-import { JoinGroupDialog } from "@/components/groups/join-group-dialog";
-import { ListSkeleton, GroupCardSkeleton } from "@/components/ui/skeleton";
+import { LazyCreateGroupDialog, LazyJoinGroupDialog } from "@/components/lazy-modals";
+import { useMountOnFirstOpen } from "@/components/ui/lazy-overlay";
+import { ListSkeleton, GroupCardSkeleton, DashboardCardSkeleton } from "@/components/ui/skeleton";
 import { GroupListSkeleton } from "@/components/groups/GroupListSkeleton";
+import { motion } from "framer-motion";
 
 export default function GroupsPage() {
   const { data, isLoading, refetch } = useGroups();
   // The group the user was last in is persisted, so a reload puts it back at
   // the top of the list instead of making them hunt for it (#494).
   const activeGroupId = useGroupStore((s) => s.selectedGroupId);
-  const groups = orderGroupsByActive(data?.groups ?? [], activeGroupId);
+  const { user } = useAuth();
+  const { preferences, updatePreferences } = useDashboardPreferences(user?.id);
+  const groups = (data?.groups ?? [])
+    .filter((group) => preferences.activeGroupTab === "all" ||
+      (preferences.activeGroupTab === "archived" ? group.archived : !group.archived))
+    .sort((a, b) => {
+      switch (preferences.groupSortOrder) {
+        case "name-asc": return a.name.localeCompare(b.name);
+        case "name-desc": return b.name.localeCompare(a.name);
+        case "oldest": return a.createdAt.localeCompare(b.createdAt);
+        default: return b.createdAt.localeCompare(a.createdAt);
+      }
+    });
+  const displayedGroups = orderGroupsByActive(groups, activeGroupId);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
+  // Code-split dialogs (#887): fetched on first open, not with the page.
+  const mountCreate = useMountOnFirstOpen(createOpen);
+  const mountJoin = useMountOnFirstOpen(joinOpen);
 
   return (
     <GroupErrorBoundary onReset={() => refetch()}>
@@ -49,9 +68,40 @@ export default function GroupsPage() {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-3" aria-label="Group display preferences">
+          <label className="text-sm font-bold" htmlFor="group-tab">Show</label>
+          <select id="group-tab" value={preferences.activeGroupTab}
+            onChange={(event) => updatePreferences({ activeGroupTab: event.target.value as typeof preferences.activeGroupTab })}
+            className="rounded-lg border-2 border-ink bg-paper px-3 py-2 text-sm">
+            <option value="all">All groups</option>
+            <option value="active">Active groups</option>
+            <option value="archived">Archived groups</option>
+          </select>
+          <label className="text-sm font-bold" htmlFor="group-sort">Sort</label>
+          <select id="group-sort" value={preferences.groupSortOrder}
+            onChange={(event) => updatePreferences({ groupSortOrder: event.target.value as typeof preferences.groupSortOrder })}
+            className="rounded-lg border-2 border-ink bg-paper px-3 py-2 text-sm">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name-asc">Name A–Z</option>
+            <option value="name-desc">Name Z–A</option>
+          </select>
+        </div>
+
         {isLoading ? (
-          <GroupListSkeleton count={6} />
-        ) : groups.length === 0 ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="bg-cream border-3 border-ink rounded-2xl shadow-brutal p-5 space-y-3">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="h-10 w-10 rounded-xl border-3 border-ink bg-ink/15 animate-pulse" />
+                  <div className="h-4 w-16 bg-ink/15 rounded animate-pulse" />
+                </div>
+                <div className="h-6 w-3/4 bg-ink/15 rounded animate-pulse" />
+                <div className="h-4 w-1/2 bg-ink/15 rounded animate-pulse" />
+              </div>
+            ))}
+          </div>
+        ) : (data?.groups?.length ?? 0) === 0 ? (
           <EmptyState
             icon={<Users className="h-8 w-8 text-ink" />}
             title="No groups yet"
@@ -67,9 +117,16 @@ export default function GroupsPage() {
               </div>
             }
           />
+        ) : groups.length === 0 ? (
+          <p role="status" className="rounded-xl border-2 border-ink/20 p-5 text-sm">No groups match the selected filter.</p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {groups.map((group) => (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.3 }}
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {displayedGroups.map((group) => (
               <Link
                 key={group.id}
                 href={`/groups/${group.id}`}
@@ -111,11 +168,11 @@ export default function GroupsPage() {
                 </Card>
               </Link>
             ))}
-          </div>
+          </motion.div>
         )}
 
-        <CreateGroupDialog open={createOpen} onClose={() => setCreateOpen(false)} />
-        <JoinGroupDialog open={joinOpen} onClose={() => setJoinOpen(false)} />
+        {mountCreate && <LazyCreateGroupDialog open={createOpen} onClose={() => setCreateOpen(false)} />}
+        {mountJoin && <LazyJoinGroupDialog open={joinOpen} onClose={() => setJoinOpen(false)} />}
       </div>
     </GroupErrorBoundary>
   );

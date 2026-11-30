@@ -162,6 +162,20 @@ describe("isValidTxHash", () => {
 });
 
 describe("buildHistoryCsv", () => {
+  it("uses CRLF record separators and escapes descriptions with commas, quotes and line breaks", () => {
+    const csv = buildHistoryCsv([
+      expense({ title: 'Team "lunch"', description: 'First, second\n"third"', payer: user({ displayName: "Ada, Jr." }) }),
+    ], []);
+    assert.ok(csv.startsWith("type,date,"));
+    assert.ok(csv.endsWith("\r\n"));
+    assert.ok(csv.includes('"First, second\n""third"""'));
+    assert.ok(csv.includes('"Ada, Jr."'));
+  });
+
+  it("neutralizes formulas after leading spaces", () => {
+    assert.equal(escapeCsv("  =SUM(A1)"), "'  =SUM(A1)");
+  });
+
   it("neutralizes a formula memo on a settlement row", () => {
     const csv = buildHistoryCsv([], [settlement({ memo: "=1+1" })]);
     assert.ok(csv.includes(",'=1+1,"));
@@ -175,14 +189,14 @@ describe("buildHistoryCsv", () => {
 
   it("keeps legitimate rows readable", () => {
     const csv = buildHistoryCsv([], [settlement()]);
-    const [header, row] = csv.split("\n");
+    const [header, row] = csv.trimEnd().split("\r\n");
     assert.equal(
       header,
-      "type,date,title_or_parties,amount,asset,status,memo,stellar_tx_hash"
+      "type,date,title_or_parties,amount,asset,status,memo,stellar_tx_hash,description,payer_or_sender,recipient"
     );
     assert.equal(
       row,
-      `settlement,2024-05-01T12:00:00.000Z,Ada -> Grace,12.5000000,XLM,confirmed,Dinner,${VALID_HASH}`
+      `settlement,2024-05-01T12:00:00.000Z,Ada -> Grace,12.5000000,XLM,confirmed,Dinner,${VALID_HASH},,Ada,Grace`
     );
   });
 });
@@ -393,7 +407,7 @@ describe("buildExpenseExportCsv", () => {
     )[0];
     assert.equal(
       header,
-      "Date,Description,Base Amount,Asset Code,Payer Address,Split Mode,Your Share,Settlement Status"
+      "Date,Description,Base Amount,Asset Code,Payer Address,Split Mode,Participants,Your Share,Settlement Status"
     );
   });
 
@@ -416,7 +430,25 @@ describe("buildExpenseExportCsv", () => {
     const [, row] = csv.split("\n");
     assert.equal(
       row,
-      "2024-05-01,Dinner,100.0000000,XLM,GPAYER123,equal,50.0000000,Settled"
+      "2024-05-01,Dinner,100.0000000,XLM,GPAYER123,equal,me: 50.0000000 (settled),50.0000000,Settled"
+    );
+  });
+
+  it("lists every participant with their share and settlement status", () => {
+    const csv = buildExpenseExportCsv(
+      [
+        expense({
+          shares: [
+            share("me", "settled", "33.5000000"),
+            share("other", "pending", "66.5000000"),
+          ],
+        }),
+      ],
+      "me",
+      { status: "all" }
+    );
+    assert.ok(
+      csv.includes("me: 33.5000000 (settled); other: 66.5000000 (pending)")
     );
   });
 
@@ -521,7 +553,7 @@ describe("buildExpenseExportCsv", () => {
     const dataRows = records.slice(1);
     // Every record has the same number of columns.
     const rowCounts = dataRows.map(countCsvColumns);
-    assert.ok(rowCounts.every((n) => n === 8));
+    assert.ok(rowCounts.every((n) => n === 9));
     // Each record is individually declosable (no dangling opening quote).
     for (const row of dataRows) assert.equal(hasBalancedQuotes(row), true);
   });
