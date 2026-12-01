@@ -15,9 +15,12 @@ import { lockBodyScroll, unlockBodyScroll } from "@/lib/scrollLock";
 
 /**
  * Regions that stay exposed while a dialog is open: toast stacks must still be
- * announced and dismissable. Non-rendered nodes are left alone.
+ * announced and dismissable, and other open modal surfaces keep their own
+ * accessibility (each one manages its own focus and Escape through the dialog
+ * stack). Non-rendered nodes are left alone.
  */
-const KEEP_EXPOSED = "[data-sonner-toaster], section[aria-live]";
+const KEEP_EXPOSED =
+  "[data-sonner-toaster], section[aria-live], [role='dialog'][aria-modal='true'], [role='alertdialog'][aria-modal='true']";
 const NOT_RENDERED = new Set(["SCRIPT", "STYLE", "TEMPLATE", "LINK", "META", "NOSCRIPT"]);
 
 /**
