@@ -4,6 +4,8 @@ import {
   buildTransactionCsv,
   buildTransactionCsvFilename,
   downloadCsv,
+  expenseStatus,
+  formatLedgerDate,
   historyItemToCsvRecord,
   toCsvField,
   type HistoryExportItem,
@@ -138,7 +140,30 @@ describe("historyItemToCsvRecord", () => {
       Receiver: `Bob (${BOB_KEY})`,
       Asset: "USDC",
       Amount: "12.5000000",
+      Date: "2026-03-01",
+      Title: "Settlement",
+      Status: "confirmed",
+      "Asset Issuer": "",
+      "Tx Hash": "",
     });
+  });
+
+  it("carries the asset issuer and on-chain transaction hash of a settlement", () => {
+    const record = historyItemToCsvRecord({
+      type: "settlement",
+      item: settlement({ assetIssuer: BOB_KEY, stellarTxHash: "a".repeat(64), status: "submitted" }),
+    });
+    expect(record["Asset Issuer"]).toBe(BOB_KEY);
+    expect(record["Tx Hash"]).toBe("a".repeat(64));
+    expect(record.Status).toBe("submitted");
+  });
+
+  it("exports an expense's title, ledger date and derived status", () => {
+    const record = historyItemToCsvRecord({ type: "expense", item: expense() });
+    expect(record.Title).toBe("Dinner");
+    expect(record.Date).toBe("2026-02-01");
+    expect(record.Status).toBe("pending");
+    expect(record["Tx Hash"]).toBe("");
   });
 
   it("lists every non-payer participant as receivers of an expense", () => {
@@ -150,6 +175,53 @@ describe("historyItemToCsvRecord", () => {
 
   it("writes an empty memo when none was attached", () => {
     expect(historyItemToCsvRecord({ type: "settlement", item: settlement({ memo: null }) }).Memo).toBe("");
+  });
+});
+
+describe("formatLedgerDate", () => {
+  it("reduces instants to their UTC calendar day", () => {
+    expect(formatLedgerDate("2026-03-01T23:30:00.000Z")).toBe("2026-03-01");
+    expect(formatLedgerDate("2026-03-02T00:30:00+01:00")).toBe("2026-03-01");
+  });
+
+  it("keeps date-only values unchanged", () => {
+    expect(formatLedgerDate("2026-07-29")).toBe("2026-07-29");
+  });
+
+  it("returns an empty field for missing or unparseable values", () => {
+    expect(formatLedgerDate(null)).toBe("");
+    expect(formatLedgerDate(undefined)).toBe("");
+    expect(formatLedgerDate("not a date")).toBe("");
+    expect(formatLedgerDate("2026-02-30")).toBe("");
+  });
+});
+
+describe("expenseStatus", () => {
+  const withShares = (...statuses: Array<"pending" | "settling" | "settled">) =>
+    expense({
+      shares: statuses.map((status, i) => ({
+        id: `sh${i}`,
+        expenseId: "e1",
+        userId: `u${i}`,
+        user: user(`u${i}`, `User ${i}`),
+        shareAmount: "1",
+        status,
+      })),
+    });
+
+  it("is settled only when every share is settled", () => {
+    expect(expenseStatus(withShares("settled", "settled"))).toBe("settled");
+  });
+
+  it("is settling while any share is in flight or partially settled", () => {
+    expect(expenseStatus(withShares("settled", "pending"))).toBe("settling");
+    expect(expenseStatus(withShares("settling", "pending"))).toBe("settling");
+  });
+
+  it("is pending when nothing has settled, or the expense is optimistic", () => {
+    expect(expenseStatus(withShares("pending", "pending"))).toBe("pending");
+    expect(expenseStatus(withShares())).toBe("pending");
+    expect(expenseStatus({ ...withShares("settled"), isOptimistic: true })).toBe("pending");
   });
 });
 
@@ -168,7 +240,19 @@ describe("buildTransactionCsv", () => {
 
   it("includes the required columns", () => {
     const [header] = parseCsv(buildTransactionCsv([]));
-    for (const col of ["Timestamp", "Memo", "Sender", "Receiver", "Asset", "Amount"]) {
+    for (const col of [
+      "Timestamp",
+      "Memo",
+      "Sender",
+      "Receiver",
+      "Asset",
+      "Amount",
+      "Date",
+      "Title",
+      "Status",
+      "Asset Issuer",
+      "Tx Hash",
+    ]) {
       expect(header).toContain(col);
     }
   });
