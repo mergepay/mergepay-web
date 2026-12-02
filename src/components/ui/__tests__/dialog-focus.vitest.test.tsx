@@ -118,7 +118,9 @@ describe("Dialog Focus Trap and Accessibility", () => {
 
   it("keeps an outer dialog's background hidden while a stacked dialog closes", async () => {
     function Stacked() {
-      const [inner, setInner] = React.useState(true);
+      const [inner, setInner] = React.useState(false);
+      // Open the inner dialog after the outer one, as a user would.
+      React.useEffect(() => setInner(true), []);
       return (
         <div>
           <main data-testid="page">Page</main>
@@ -135,8 +137,9 @@ describe("Dialog Focus Trap and Accessibility", () => {
     render(<Stacked />);
     const page = screen.getByTestId("page");
     await waitFor(() => {
-      expect(page).toHaveAttribute("aria-hidden", "true");
+      expect(screen.getByRole("dialog", { name: /Inner/ })).toBeInTheDocument();
     });
+    expect(page).toHaveAttribute("aria-hidden", "true");
 
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => {
