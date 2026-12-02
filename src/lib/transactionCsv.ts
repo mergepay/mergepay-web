@@ -18,9 +18,19 @@
  * values (amounts) are left untouched so they still import as numbers.
  */
 
+import { parseApiTimestamp } from "./datetime";
 import type { Expense, Settlement } from "./types";
 
-/** Column order of the exported file. */
+/**
+ * Column order of the exported file.
+ *
+ * The first seven columns are the original filtered-history export (#899) and
+ * keep their positions so existing spreadsheets and imports keep working.
+ * The ledger columns that follow (#837) make the file usable for accounting:
+ * a calendar `Date` that sorts and filters as a date, a `Title`, the record's
+ * `Status`, the asset issuer that disambiguates same-code assets, and the
+ * Stellar transaction hash for on-chain reconciliation.
+ */
 export const TRANSACTION_CSV_HEADERS = [
   "Timestamp",
   "Type",
@@ -29,6 +39,11 @@ export const TRANSACTION_CSV_HEADERS = [
   "Receiver",
   "Asset",
   "Amount",
+  "Date",
+  "Title",
+  "Status",
+  "Asset Issuer",
+  "Tx Hash",
 ] as const;
 
 export type TransactionCsvRecord = Record<
@@ -81,6 +96,38 @@ function describeParty(
 }
 
 /**
+ * Ledger date for accounting tools: `YYYY-MM-DD`.
+ *
+ * Instants are reduced to their UTC calendar day so the same record always
+ * lands on the same date regardless of who exports it; date-only API values
+ * are kept as-is (they carry no instant to convert). Unparseable values give
+ * an empty field rather than a misleading date.
+ */
+export function formatLedgerDate(value: string | null | undefined): string {
+  const parsed = parseApiTimestamp(value);
+  if (!parsed.date || !parsed.raw) return "";
+  if (parsed.kind === "date") return parsed.raw;
+  return parsed.date.toISOString().slice(0, 10);
+}
+
+/**
+ * Overall status of an expense, derived from its shares: `settled` once every
+ * share is settled, `settling` while any share is in flight, otherwise
+ * `pending`. An optimistic or still-pending expense is always `pending`.
+ */
+export function expenseStatus(expense: Expense): string {
+  if (expense.pending || expense.isOptimistic) return "pending";
+  const shares = expense.shares ?? [];
+  if (shares.length > 0 && shares.every((share) => share.status === "settled")) {
+    return "settled";
+  }
+  if (shares.some((share) => share.status === "settling" || share.status === "settled")) {
+    return "settling";
+  }
+  return "pending";
+}
+
+/**
  * Normalise a history item into the exported columns.
  *
  * - Settlements are direct transfers: sender is `from`, receiver is `to`.
@@ -100,6 +147,11 @@ export function historyItemToCsvRecord(
       Receiver: describeParty(s.to),
       Asset: s.assetCode ?? "",
       Amount: s.amount ?? "",
+      Date: formatLedgerDate(s.createdAt),
+      Title: "Settlement",
+      Status: s.status ?? "",
+      "Asset Issuer": s.assetIssuer ?? "",
+      "Tx Hash": s.stellarTxHash ?? "",
     };
   }
 
@@ -117,6 +169,11 @@ export function historyItemToCsvRecord(
     Receiver: receivers,
     Asset: e.assetCode ?? "",
     Amount: e.amount ?? "",
+    Date: formatLedgerDate(e.createdAt),
+    Title: e.title ?? "",
+    Status: expenseStatus(e),
+    "Asset Issuer": e.assetIssuer ?? "",
+    "Tx Hash": "",
   };
 }
 
