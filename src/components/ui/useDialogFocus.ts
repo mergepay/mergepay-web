@@ -13,6 +13,82 @@ import {
 } from "@/lib/dialog";
 import { lockBodyScroll, unlockBodyScroll } from "@/lib/scrollLock";
 
+/**
+ * Regions that stay exposed while a dialog is open: toast stacks must still be
+ * announced and dismissable, and other open modal surfaces keep their own
+ * accessibility (each one manages its own focus and Escape through the dialog
+ * stack). Non-rendered nodes are left alone.
+ */
+const KEEP_EXPOSED =
+  "[data-sonner-toaster], section[aria-live], [role='dialog'][aria-modal='true'], [role='alertdialog'][aria-modal='true']";
+const NOT_RENDERED = new Set(["SCRIPT", "STYLE", "TEMPLATE", "LINK", "META", "NOSCRIPT"]);
+
+/**
+ * Elements hidden by `hideOutside`, with how many open dialogs hid each one.
+ * Stacked dialogs hide overlapping parts of the page, and in any order (React
+ * runs a nested dialog's effect before its parent's), so an element is only
+ * exposed again once the last dialog that hid it has closed.
+ */
+const hiddenByDialogs = new Map<Element, { count: number; addedInert: boolean }>();
+
+/**
+ * Hide everything outside `panel` from assistive technology and from pointer
+ * and keyboard interaction (`aria-hidden` + `inert`), so a screen reader cannot
+ * wander into the page behind an open modal (#896).
+ *
+ * Starts at `<body>` and hides every branch that holds neither the panel nor a
+ * toast region, descending only into the branches that do — so it works
+ * whether or not the dialog is portalled. Branches already marked
+ * `aria-hidden="true"` (such as the dialog's own backdrop, which must stay
+ * clickable) are left untouched, and only attributes added here are removed
+ * again, once no open dialog needs them.
+ */
+export function hideOutside(panel: HTMLElement): () => void {
+  const keep = [panel, ...Array.from(document.querySelectorAll<HTMLElement>(KEEP_EXPOSED))];
+  const hidden: Element[] = [];
+
+  const hide = (el: Element) => {
+    const entry = hiddenByDialogs.get(el);
+    if (entry) {
+      entry.count += 1;
+    } else {
+      // Already hidden by the page itself — e.g. the dialog's own backdrop,
+      // which must stay clickable. Leave it exactly as it is.
+      if (el.getAttribute("aria-hidden") === "true") return;
+      const addedInert = !el.hasAttribute("inert");
+      el.setAttribute("aria-hidden", "true");
+      if (addedInert) el.setAttribute("inert", "");
+      hiddenByDialogs.set(el, { count: 1, addedInert });
+    }
+    hidden.push(el);
+  };
+
+  const walk = (parent: Element) => {
+    for (const child of Array.from(parent.children)) {
+      if (keep.includes(child as HTMLElement)) continue;
+      if (NOT_RENDERED.has(child.tagName)) continue;
+      if (keep.some((el) => child.contains(el))) {
+        walk(child);
+        continue;
+      }
+      hide(child);
+    }
+  };
+  if (panel.isConnected) walk(document.body);
+
+  return () => {
+    for (const el of hidden) {
+      const entry = hiddenByDialogs.get(el);
+      if (!entry) continue;
+      entry.count -= 1;
+      if (entry.count > 0) continue;
+      hiddenByDialogs.delete(el);
+      el.removeAttribute("aria-hidden");
+      if (entry.addedInert) el.removeAttribute("inert");
+    }
+  };
+}
+
 export interface DialogFocusOptions {
   open: boolean;
   onClose: () => void;
@@ -116,6 +192,10 @@ export function useDialogFocus({
     // leave `overflow: hidden` stuck on the body after both have closed.
     const scrollLock = lockBodyScroll();
 
+    // Screen readers must not read the page behind the dialog, and nothing
+    // behind it may be clicked or focused while it is open.
+    const restoreBackground = panelRef.current ? hideOutside(panelRef.current) : () => {};
+
     function onKeyDown(e: KeyboardEvent) {
       // Escape inside an open dropdown closes the dropdown, not the dialog:
       // leave the key for the popup's own handler.
@@ -193,6 +273,9 @@ export function useDialogFocus({
       document.removeEventListener("focusin", containment);
       dialogStack.remove(slotId);
       unlockBodyScroll(scrollLock);
+      // Expose the page again before focus goes back: an inert trigger
+      // cannot take focus.
+      restoreBackground();
       // Only hand focus back if the trigger is still on the page — a route
       // change can unmount it while this dialog was open.
       const previous = previousFocusRef.current;
