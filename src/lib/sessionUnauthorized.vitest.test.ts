@@ -22,6 +22,7 @@ function json(body: unknown, status: number): Response {
     status,
     headers: { "Content-Type": "application/json" },
   });
+  
 }
 
 function installFetch(
@@ -33,6 +34,7 @@ function installFetch(
       Promise.resolve(handler(String(input), init))
     )
   );
+
 }
 
 describe("401 session refresh and expiry", () => {
