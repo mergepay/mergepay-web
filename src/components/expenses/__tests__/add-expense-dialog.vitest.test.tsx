@@ -61,6 +61,7 @@ describe("AddExpenseDialog Draft Persistence", () => {
       "mergepay:expense_draft:group-test",
       JSON.stringify({
         title: "Recovered Dinner",
+        description: "",
         amount: "75",
         assetKey: "XLM",
         payerUserId: "u1",
@@ -69,6 +70,7 @@ describe("AddExpenseDialog Draft Persistence", () => {
         custom: {},
         percent: {},
         memo: "",
+        updatedAt: Date.now(),
       })
     );
 
