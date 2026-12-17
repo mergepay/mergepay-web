@@ -70,6 +70,11 @@ export function queryRetryDelay(failureCount: number, error: unknown): number {
  */
 export function createQueryClient(): QueryClient {
   const mutationCache = new MutationCache({
+    onError: (error) => {
+      if (typeof window !== "undefined") {
+        toast.error(error instanceof Error ? error.message : "An unexpected error occurred during mutation");
+      }
+    },
     onMutate: () => {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         toast.error("You are currently offline. Please reconnect before submitting changes.");
