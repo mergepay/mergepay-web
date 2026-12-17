@@ -74,19 +74,14 @@ export function createQueryClient(): QueryClient {
       if (typeof window !== "undefined") {
         toast.error(error instanceof Error ? error.message : "An unexpected error occurred during mutation");
       }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        toast.error("Network unavailable. Your transaction could not be submitted.");
+      }
     },
     onMutate: () => {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         toast.error("You are currently offline. Please reconnect before submitting changes.");
       }
-    },
-    onError: () => {
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        toast.error("Network unavailable. Your transaction could not be submitted.");
-      }
-      // Leave mutations in a recoverable state while the browser is offline so
-      // they can resume cleanly once connectivity returns. The app-level forms
-      // already gate submit buttons when `navigator.onLine` is false.
     },
   });
 
