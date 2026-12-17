@@ -80,7 +80,6 @@ export function CreateGroupDialog({
       open={open}
       onClose={onClose}
       title="New group"
-      description="Name a new circle. You can invite members once it exists."
     >
       <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>

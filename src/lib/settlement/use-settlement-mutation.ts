@@ -43,12 +43,12 @@ export function useSettleGroupMutation(groupId: string) {
       mutationFn: async ({ request }) => {
         return await api.createSettlement(groupId, request);
       },
-      onMutate: async ({ request }) => {
+      onMutate: async ({ request }: SettleGroupMutationVariables) => {
         const balanceKey = qk.balances(groupId);
         await queryClient.cancelQueries({ queryKey: balanceKey });
 
         const snapshot: QuerySnapshot = queryClient.getQueriesData({
-          queryKey: [qk.base(groupId)],
+          queryKey: qk.group(groupId),
         });
 
         toast.loading("Processing settlement on Stellar...", { id: "settlement-progress" });
@@ -62,8 +62,8 @@ export function useSettleGroupMutation(groupId: string) {
       },
       onError: (error, _variables, context) => {
         restoreSnapshots(queryClient, context?.snapshot);
-        const appErr = handleApiError(error);
-        toast.error(`Settlement failed: ${appErr.message}`, { id: "settlement-progress" });
+        const appErr = handleApiError(error, "Settlement failed", { silent: true });
+        toast.error(`Settlement failed: ${typeof appErr === "string" ? appErr : "Unknown error"}`, { id: "settlement-progress" });
       },
       onSuccess: () => {
         toast.success("Settlement confirmed successfully!", { id: "settlement-progress" });
