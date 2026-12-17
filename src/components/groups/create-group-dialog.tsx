@@ -99,7 +99,7 @@ export function CreateGroupDialog({
           <FieldError id="g-name-error">{errors.name?.message}</FieldError>
         </div>
         <div>
-          <FieldHint>You can invite members once the group exists.</FieldHint>
+          <FieldHint id="g-members-hint">You can invite members once the group exists.</FieldHint>
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>

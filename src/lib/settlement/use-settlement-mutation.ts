@@ -55,7 +55,7 @@ export function useSettleGroupMutation(groupId: string) {
 
         queryClient.setQueryData<BalancesResponse>(balanceKey, (oldBalances) => {
           if (!oldBalances) return oldBalances;
-          return applyOptimisticSettlement(oldBalances, request);
+          return applyOptimisticSettlement(oldBalances, { ...request, fromUserId: "user-alice" });
         });
 
         return { snapshot };
