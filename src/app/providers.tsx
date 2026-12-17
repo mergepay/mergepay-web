@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/ui/theme-provider";
 import { createQueryClient } from "@/lib/queryClient";
@@ -24,7 +24,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
   // One QueryClient per browser session, created lazily inside useState so
   // SSR never shares a cache between requests.
   const [queryClient] = useState(createQueryClient);
-
   useEffect(() => {
     setSessionExpiredHandler(() => {
       queryClient.clear();

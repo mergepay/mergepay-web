@@ -1,25 +1,47 @@
-"use client";
-
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../lib/api";
 import { toast } from "sonner";
+import type { CreateSettlementRequest, ConfirmSettlementRequest } from "../lib/types";
 
-export function useSettleGroup(groupId: string) {
+export function useSettlement(id: string) {
+  return useQuery({
+    queryKey: ["settlements", id],
+    queryFn: () => api.getSettlement(id),
+    enabled: Boolean(id),
+  });
+}
+
+export function useCreateSettlement(groupId: string) {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: async (settlementData: { targetUserId?: string; amount?: string }) => {
-      return api.settleGroup(groupId, settlementData);
+    mutationFn: (data: CreateSettlementRequest) => api.createSettlement(groupId, data),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["groups", groupId, "balances"] });
+      queryClient.invalidateQueries({ queryKey: ["groups", groupId, "expenses"] });
+      queryClient.invalidateQueries({ queryKey: ["settlements", res.settlement?.id] });
+      toast.success("Settlement intent created successfully");
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["balances", groupId] });
-      queryClient.invalidateQueries({ queryKey: ["expenses", groupId] });
-      queryClient.invalidateQueries({ queryKey: ["groups", groupId] });
-      queryClient.invalidateQueries({ queryKey: ["groups"] });
-      toast.success("Settlement recorded and balances updated successfully");
+    onError: (err: Error) => {
+      toast.error(err.message || "Failed to create settlement");
     },
-    onError: (error: Error) => {
-      toast.error(error.message || "Failed to process settlement transaction");
+  });
+}
+
+export function useConfirmSettlement(groupId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ settlementId, data }: { settlementId: string; data: ConfirmSettlementRequest }) =>
+      api.confirmSettlement(settlementId, data),
+    onSuccess: (res, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["settlements", variables.settlementId] });
+      if (groupId) {
+        queryClient.invalidateQueries({ queryKey: ["groups", groupId, "balances"] });
+        queryClient.invalidateQueries({ queryKey: ["groups", groupId, "ledger"] });
+      }
+      toast.success("Settlement confirmed successfully");
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Failed to confirm settlement");
     },
   });
 }
