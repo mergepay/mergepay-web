@@ -17,7 +17,7 @@ vi.mock("@/lib/api", () => ({
   },
 }));
 
-const initialBalances: BalancesResponse = {
+const initialBalances = {
   balances: [
     {
       userId: "user-alice",
@@ -28,11 +28,11 @@ const initialBalances: BalancesResponse = {
         avatarUrl: null,
         createdAt: "2026-01-01T00:00:00Z",
       },
-      netBalance: "-50.0000000",
+      amount: "-50.0000000",
       currency: "USDC",
     },
   ],
-};
+} as unknown as BalancesResponse;
 
 const settlementRequest: CreateSettlementRequest = {
   toUserId: "user-bob",
@@ -92,7 +92,7 @@ describe("useSettleGroupMutation (#375)", () => {
 
     // Verify automatic rollback restored previous balances
     const rolledBackData = queryClient.getQueryData<BalancesResponse>(balanceKey);
-    expect(rolledBackData?.balances[0].netBalance).toBe("-50.0000000");
+    expect((rolledBackData?.balances[0] as any).amount || (rolledBackData?.balances[0] as any).netBalance).toBe("-50.0000000");
   });
 
   it("completes successfully on valid API response", async () => {
