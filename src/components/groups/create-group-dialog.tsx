@@ -95,11 +95,11 @@ export function CreateGroupDialog({
             className={errors.name ? "border-flamingo" : undefined}
             {...register("name")}
           />
-          <FieldHint id="g-name-hint">1–50 characters.</FieldHint>
+          <FieldHint>1–50 characters.</FieldHint>
           <FieldError id="g-name-error">{errors.name?.message}</FieldError>
         </div>
         <div>
-          <FieldHint id="g-members-hint">You can invite members once the group exists.</FieldHint>
+          <FieldHint>You can invite members once the group exists.</FieldHint>
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
