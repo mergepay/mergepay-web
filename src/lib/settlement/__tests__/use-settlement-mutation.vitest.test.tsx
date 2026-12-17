@@ -28,8 +28,8 @@ const initialBalances: BalancesResponse = {
         avatarUrl: null,
         createdAt: "2026-01-01T00:00:00Z",
       },
-      owes: [{ toUserId: "user-bob", amount: "50.0000000", assetCode: "USDC", assetIssuer: null }],
-      owedBy: [],
+      netBalance: "-50.0000000",
+      currency: "USDC",
     },
   ],
 };
@@ -92,7 +92,7 @@ describe("useSettleGroupMutation (#375)", () => {
 
     // Verify automatic rollback restored previous balances
     const rolledBackData = queryClient.getQueryData<BalancesResponse>(balanceKey);
-    expect(rolledBackData?.balances[0].owes[0].amount).toBe("50.0000000");
+    expect(rolledBackData?.balances[0].netBalance).toBe("-50.0000000");
   });
 
   it("completes successfully on valid API response", async () => {
