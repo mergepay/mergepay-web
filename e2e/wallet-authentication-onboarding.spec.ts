@@ -1,4 +1,5 @@
-import { expect, signIn, test, type Page } from "./fixtures/mergepay";
+import { expect, signIn, test } from "./fixtures/mergepay";
+import type { Page } from "@playwright/test";
 
 /**
  * End-to-end test suite for Freighter wallet authentication and onboarding flow (#1085).
