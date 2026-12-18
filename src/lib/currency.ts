@@ -31,6 +31,14 @@
  * change with the locale.
  */
 
+
+function parseAmountToStroops(amountStr: string): bigint {
+  const cleaned = amountStr.trim();
+  const [whole, fraction = ""] = cleaned.replace(/^-/, "").split(".");
+  const paddedFraction = fraction.padEnd(7, "0").slice(0, 7);
+  const units = BigInt(whole || "0") * BigInt(10_000_000) + BigInt(paddedFraction || "0");
+  return cleaned.startsWith("-") ? -units : units;
+}
 /** Smallest unit Stellar can represent: 1 stroop = 10^-7. */
 export const AMOUNT_MAX_DECIMALS = 7;
 
@@ -50,21 +58,7 @@ export type CurrencyRates = Record<string, number>;
 
 
 
-function parseAmountToStroops(amountStr: string): bigint {
-  const cleaned = amountStr.trim();
-  const [whole, fraction = ""] = cleaned.replace(/^-/, "").split(".");
-  const paddedFraction = fraction.padEnd(7, "0").slice(0, 7);
-  const units = BigInt(whole || "0") * BigInt(10_000_000) + BigInt(paddedFraction || "0");
-  return cleaned.startsWith("-") ? -units : units;
-}
 
-function stroopsToDecimal(stroops: bigint): string {
-  const isNegative = stroops < BigInt(0);
-  const abs = isNegative ? -stroops : stroops;
-  const whole = abs / BigInt(10_000_000);
-  const fraction = (abs % BigInt(10_000_000)).toString().padStart(7, "0");
-  return `${isNegative ? "-" : ""}${whole}.${fraction}`;
-}
 
 /**
  * Locale used for grouping/decimal separators. Pinned so server and

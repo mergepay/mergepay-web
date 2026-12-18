@@ -48,7 +48,7 @@ describe("Optimistic expense mutations", () => {
       id: "exp-new",
       groupId,
       description: "Dinner",
-      amount: 50,
+      amount: "50",
       currency: "USD",
       paidById: "user-1",
       paidBy: { id: "user-1", name: "Test User" },

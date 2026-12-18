@@ -57,7 +57,7 @@ export function useCreateExpenseMutation(groupId: string) {
         });
 
         queryClient.setQueryData(balancesKey, (old: any) => {
-          return calculateOptimisticBalances(old, optimisticExpense, payer.id);
+          return calculateOptimisticBalances(old, optimisticExpense);
         });
       }
 

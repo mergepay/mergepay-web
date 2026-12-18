@@ -1,5 +1,6 @@
 import React from "react";
-import { render, screen, fireEvent } from "@/test/react-utils";
+import { render, screen } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { WalletQrModal } from "./WalletQrModal";
 
