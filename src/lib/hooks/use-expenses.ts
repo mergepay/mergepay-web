@@ -46,17 +46,14 @@ export function useCreateExpenseMutation(groupId: string, options?: { onSuccess?
       const payer = currentUser(meQuery);
 
       if (payer) {
-        const optimisticExpense = buildOptimisticExpense(
-          newExpenseRequest,
-          payer
-        );
+        const optimisticExpense = buildOptimisticExpense(newExpenseRequest);
 
         queryClient.setQueryData(expensesKey, (old: any) => {
-          return insertOptimisticExpense(old, optimisticExpense);
+          return insertOptimisticExpense(old, optimisticExpense, payer);
         });
 
         queryClient.setQueryData(balancesKey, (old: any) => {
-          return calculateOptimisticBalances(old);
+          return calculateOptimisticBalances(old, optimisticExpense, payer);
         });
       }
 
