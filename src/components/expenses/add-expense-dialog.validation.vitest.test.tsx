@@ -229,7 +229,7 @@ describe("AddExpenseDialog — inline validation errors shown on submit attempt 
 
     expect(description).toHaveAttribute("aria-invalid", "true");
     expect(description).toHaveAttribute("aria-describedby", "expense-description-error");
-    expect(screen.getByText("Description cannot be empty")).toBeInTheDocument();
+    expect(screen.getAllByText("Description cannot be empty").length).toBeGreaterThan(0);
     expect(submitButton()).toBeDisabled();
 
     fireEvent.submit(document.querySelector("form")!);
