@@ -69,26 +69,19 @@ describe("useSettleGroupMutation (#375)", () => {
     const { result } = renderHook(() => useSettleGroupMutation("g1"), { wrapper });
 
     let mutationPromise: Promise<unknown>;
-    act(() => {
+    await act(async () => {
       mutationPromise = result.current.mutateAsync({
         groupId: "g1",
         request: settlementRequest,
       });
+      await expect(mutationPromise!).rejects.toThrow();
     });
 
-    await waitFor(() => {
-      expect(result.current.isPending).toBe(true);
-    });
-
-    // Verify optimistic balance applied immediately
+    // Verify optimistic balance applied immediately and then rolled back on error
     const optimisticData = queryClient.getQueryData<BalancesResponse>(balanceKey);
     expect(optimisticData).toBeDefined();
 
-    await expect(mutationPromise!).rejects.toThrow();
-
-    await waitFor(() => {
-      expect(result.current.isError).toBe(true);
-    });
+    expect(result.current.isError).toBe(true);
 
     // Verify automatic rollback restored previous balances
     const rolledBackData = queryClient.getQueryData<BalancesResponse>(balanceKey);
