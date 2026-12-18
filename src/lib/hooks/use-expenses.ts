@@ -31,7 +31,7 @@ export function useCreateExpenseMutation(groupId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: CreateExpenseRequest) => api.createExpense(groupId, data),
+    mutationFn: (data: CreateExpenseRequest) => api.createExpense(groupId, data, ""),
     onMutate: async (newExpenseRequest) => {
       const expensesKey = qk.expenses(groupId);
       const balancesKey = qk.balances(groupId);

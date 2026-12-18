@@ -60,7 +60,7 @@ describe("Optimistic expense mutations", () => {
 
     result.current.mutate({
       description: "Dinner",
-      amount: 50,
+      amount: "50",
       currency: "USD",
       splitMode: "EQUAL",
       splits: [],
