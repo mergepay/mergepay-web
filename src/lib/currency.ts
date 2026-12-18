@@ -48,69 +48,7 @@ export const UNKNOWN_ASSET_LABEL = "unknown asset";
 
 export type CurrencyRates = Record<string, number>;
 
-export function calculateGroupBalances(
-  expenses: import("./types").Expense[],
-  members: import("./types").GroupMember[],
-  rates?: CurrencyRates
-): import("./types").MemberBalance[] {
-  const memberNetMap = new Map<string, Map<string, bigint>>();
 
-  for (const member of members) {
-    memberNetMap.set(member.userId, new Map<string, bigint>());
-  }
-
-  function getOrInitNet(userId: string, assetCode: string): Map<string, bigint> {
-    let assets = memberNetMap.get(userId);
-    if (!assets) {
-      assets = new Map<string, bigint>();
-      memberNetMap.set(userId, assets);
-    }
-    return assets;
-  }
-
-  function addStroops(userId: string, assetCode: string, delta: bigint) {
-    const assets = getOrInitNet(userId, assetCode);
-    const current = assets.get(assetCode) || BigInt(0);
-    assets.set(assetCode, current + delta);
-  }
-
-  for (const expense of expenses) {
-    const payerId = expense.payerUserId;
-    const totalStroops = parseAmountToStroops(expense.amount);
-    const assetCode = expense.assetCode;
-
-    addStroops(payerId, assetCode, totalStroops);
-
-    for (const share of expense.shares) {
-      const shareStroops = parseAmountToStroops(share.shareAmount);
-      addStroops(share.userId, assetCode, -shareStroops);
-    }
-  }
-
-  const results: import("./types").MemberBalance[] = [];
-
-  for (const [userId, assets] of memberNetMap.entries()) {
-    const memberObj = members.find((m) => m.userId === userId)?.user || {
-      id: userId,
-      stellarPublicKey: `G${userId.toUpperCase()}`,
-      displayName: userId,
-      avatarUrl: null,
-      createdAt: new Date().toISOString(),
-    };
-
-    for (const [assetCode, netStroops] of assets.entries()) {
-      results.push({
-        userId,
-        user: memberObj,
-        net: stroopsToDecimal(netStroops),
-        assetCode,
-        assetIssuer: null,
-      });
-    }
-  }
-
-  return results;
-}
 
 function parseAmountToStroops(amountStr: string): bigint {
   const cleaned = amountStr.trim();
