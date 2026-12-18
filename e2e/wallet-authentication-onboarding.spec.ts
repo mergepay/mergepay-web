@@ -1,4 +1,4 @@
-import { expect, signIn, test, type Page, type Route } from "./fixtures/mergepay";
+import { expect, signIn, test } from "./fixtures/mergepay";
 
 /**
  * End-to-end test suite for Freighter wallet authentication and onboarding flow (#1085).
@@ -93,7 +93,19 @@ async function mockFreighter(page: Page): Promise<void> {
   };
 
   await page.addInitScript(
-    ({ publicKey, networkPassphrase, network, networkName, networkUrl }) => {
+    ({
+      publicKey,
+      networkPassphrase,
+      network,
+      networkName,
+      networkUrl,
+    }: {
+      publicKey: string;
+      networkPassphrase: string;
+      network: string;
+      networkName: string;
+      networkUrl: string;
+    }) => {
       (window as unknown as Record<string, unknown>)["freighter"] = true;
 
       window.addEventListener("message", (event) => {
