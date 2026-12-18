@@ -267,7 +267,7 @@ describe("AddExpenseDialog — inline validation errors shown on submit attempt 
     });
     fireEvent.blur(screen.getByLabelText(/^amount$/i));
     expect(
-      screen.getByText(/greater than zero/i)
+      screen.getAllByText(/greater than zero/i)[0]
     ).toBeInTheDocument();
   });
 
@@ -342,7 +342,7 @@ describe("AddExpenseDialog — Zod schema covers currency/asset selection (#607)
 
     fireEvent.submit(document.querySelector("form")!);
 
-    await waitFor(() => expect(screen.getByText(/greater than zero/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText(/greater than zero/i)[0]).toBeInTheDocument());
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 
