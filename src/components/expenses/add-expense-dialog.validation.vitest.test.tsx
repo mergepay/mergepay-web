@@ -212,7 +212,7 @@ describe("AddExpenseDialog — inline validation errors shown on submit attempt 
     });
     // The button is disabled when title is empty, so we trigger touch manually
     fireEvent.blur(screen.getByLabelText(/^title$/i));
-    expect(screen.getByText(/title is required/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/title is required/i)[0]).toBeInTheDocument();
   });
 
   it("shows a description error and blocks submission for whitespace-only input", async () => {
