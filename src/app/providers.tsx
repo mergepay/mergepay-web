@@ -24,7 +24,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
   // One QueryClient per browser session, created lazily inside useState so
   // SSR never shares a cache between requests.
   const [queryClient] = useState(createQueryClient);
-
   useEffect(() => {
     setSessionExpiredHandler(() => {
       queryClient.clear();
