@@ -47,13 +47,13 @@ describe("Stellar Asset Utilities", () => {
 
   it("creates Stellar SDK Asset instances", () => {
     const nativeAsset = createStellarAsset("XLM");
-    expect(nativeAsset.isNative).toBe(true);
+    expect(nativeAsset.isNative()).toBe(true);
 
     const issuedAsset = createStellarAsset("USDC", "GBBD47IF6LWK7P7M6SIYN6AMRXUY3XLZG3O5JAIJVMS2AIQ5UG6FXI");
-    expect(issuedAsset.isNative).toBe(false);
-    expect(issuedAsset.code).toBe("USDC");
+    expect(issuedAsset.isNative()).toBe(false);
+    expect(issuedAsset.getCode()).toBe("USDC");
 
     const fallbackNative = createStellarAsset("USDC", null);
-    expect(fallbackNative.isNative).toBe(true);
+    expect(fallbackNative.isNative()).toBe(true);
   });
 });
