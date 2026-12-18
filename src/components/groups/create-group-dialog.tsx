@@ -89,7 +89,7 @@ export function CreateGroupDialog({
             placeholder="Apartment 4B, Lagos trip…"
             maxLength={50}
             data-autofocus
-            aria-invalid={Boolean(errors.name)}
+            aria-invalid={errors.name ? "true" : "false"}
             aria-describedby={errors.name ? "g-name-error" : "g-name-hint"}
             disabled={isSubmitting}
             className={errors.name ? "border-flamingo" : undefined}
