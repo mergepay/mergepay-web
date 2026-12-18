@@ -51,6 +51,15 @@ import { useAssetStore, isActiveAsset, type ActiveAsset } from "@/lib/asset-stor
 import { createIdempotencyKey } from "@/lib/submission";
 
 const SUPPORTED_ASSET_CODES = SETTLEMENT_ASSETS.map((a) => a.code);
+const SUBMISSION_COOLDOWN_MS = 3000;
+
+interface AddExpenseDialogProps {
+  open: boolean;
+  onClose: () => void;
+  groupId: string;
+  members: GroupMember[];
+  currentUserId: string;
+}
 
 /**
  * Map the persisted preference onto an asset this dialog can actually submit.
@@ -62,19 +71,17 @@ function supportedAssetKey(asset: ActiveAsset): string {
     : SUPPORTED_ASSET_CODES[0];
 }
 
-export function AddExpenseDialog({
+export function AddExpenseDialog(props: AddExpenseDialogProps) {
+  return <AddExpenseDialogForm key={props.groupId} {...props} />;
+}
+
+function AddExpenseDialogForm({
   open,
   onClose,
   groupId,
   members,
   currentUserId,
-}: {
-  open: boolean;
-  onClose: () => void;
-  groupId: string;
-  members: GroupMember[];
-  currentUserId: string;
-}) {
+}: AddExpenseDialogProps) {
   const create = useCreateExpense(groupId);
   const activeAsset = useAssetStore((s) => s.activeAsset);
   const setActiveAsset = useAssetStore((s) => s.setActiveAsset);
@@ -94,13 +101,16 @@ export function AddExpenseDialog({
   const [participants, setParticipants] = useState<string[]>(() => members.map((m) => m.userId));
   const [custom, setCustom] = useState<Record<string, string>>({});
   const [percent, setPercent] = useState<Record<string, string>>({});
+  const [participantsCustomized, setParticipantsCustomized] = useState(false);
   // Bumped when a draft is restored so the calculator remounts with its values.
   const [calculatorKey, setCalculatorKey] = useState(0);
   const [memo, setMemo] = useState("");
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [cooldown, setCooldown] = useState(false);
   const submissionLock = useRef(false);
+  const cooldownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { draft, isRestored, saveDraft, clearDraft, acknowledgeRestored } = useLocalStorageDraft(groupId);
 
@@ -115,31 +125,29 @@ export function AddExpenseDialog({
       if (draft.assetKey) setAssetKey(draft.assetKey);
       if (draft.payerUserId) setPayerUserId(draft.payerUserId);
       if (draft.splitType) setSplitType(draft.splitType as SplitType);
-      if (draft.participants?.length) setParticipants(draft.participants);
+      if (draft.participants?.length || draft.participantsCustomized) setParticipants(draft.participants);
+      setParticipantsCustomized(Boolean(draft.participantsCustomized));
       if (draft.custom) setCustom(draft.custom);
       if (draft.percent) setPercent(draft.percent);
       if (draft.memo) setMemo(draft.memo);
+      setReceiptUrl(draft.receiptUrl ?? null);
       setCalculatorKey((k) => k + 1);
     }
   }, [draft, isRestored]);
 
-  // The dialog mounts with the page, before the group's members have loaded, so
-  // `participants` starts empty on a cold load and every expense is then
-  // rejected as "select at least one participant". Adopt the roster as soon as
-  // it arrives. Both guards matter: returning the current array keeps a
-  // draft-restored selection from being overwritten, and ignoring an empty
-  // roster keeps this from looping — the group page passes a fresh `?? []`
-  // array on every render while the query is pending, and a fresh array is a
-  // state change.
-  useEffect(() => {
-    if (members.length === 0) return;
-    setParticipants((current) =>
-      current.length === 0 ? members.map((m) => m.userId) : current
-    );
-  }, [members]);
+  useEffect(() => () => {
+    if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+  }, []);
 
   useEffect(() => {
-    if (title || amount || description || memo) {
+    const hasDraftContent = Boolean(
+      title || description || amount || fiatAmount || rateOverride || memo || receiptUrl ||
+      assetKey !== supportedAssetKey(activeAsset) || payerUserId !== currentUserId ||
+      splitType !== "equal" || participantsCustomized ||
+      Object.values(custom).some((value) => value.trim()) ||
+      Object.values(percent).some((value) => value.trim())
+    );
+    if (hasDraftContent) {
       saveDraft({
         title,
         description,
@@ -151,12 +159,14 @@ export function AddExpenseDialog({
         payerUserId,
         splitType,
         participants,
+        participantsCustomized,
+        receiptUrl,
         custom,
         percent,
         memo,
       });
     }
-  }, [title, description, amount, fiatCurrency, fiatAmount, rateOverride, assetKey, payerUserId, splitType, participants, custom, percent, memo, saveDraft]);
+  }, [title, description, amount, fiatCurrency, fiatAmount, rateOverride, assetKey, payerUserId, currentUserId, activeAsset, splitType, participants, participantsCustomized, custom, percent, memo, receiptUrl, saveDraft]);
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -171,13 +181,15 @@ export function AddExpenseDialog({
   useEffect(() => {
     const memberIdsNow = members.map((m) => m.userId);
     setParticipants((current) => {
-      if (current.length === 0) return memberIdsNow;
+      if (current.length === 0 && isRestored && draft?.participantsCustomized) return current;
+      if (current.length === 0 && !participantsCustomized) return memberIdsNow;
+      if (participantsCustomized && current.length === 0) return current;
       const known = new Set(memberIdsNow);
       const stillMembers = current.filter((id) => known.has(id));
       if (stillMembers.length === current.length) return current;
       return stillMembers.length > 0 ? stillMembers : memberIdsNow;
     });
-  }, [members]);
+  }, [members, participantsCustomized, isRestored, draft]);
 
   const walletDisconnected = useWalletDisconnected();
   // The offline store is the single source of truth for connectivity (the
@@ -370,10 +382,16 @@ export function AddExpenseDialog({
   async function handleValidSubmit(values: ExpenseFormValues) {
     setShowErrors(true);
     setSubmitError(null);
-    if (submitBlocked || create.isPending || submissionLock.current) return;
+    if (submitBlocked || create.isPending || submissionLock.current || cooldown) return;
 
     submissionLock.current = true;
     setSubmitting(true);
+    setCooldown(true);
+    if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+    cooldownTimer.current = setTimeout(() => {
+      setCooldown(false);
+      cooldownTimer.current = null;
+    }, SUBMISSION_COOLDOWN_MS);
     try {
       // Final runtime gate on the exact payload about to be dispatched (#315):
       // this keeps the API contract check as a second boundary after the form
@@ -404,6 +422,7 @@ export function AddExpenseDialog({
         idempotencyKey: createIdempotencyKey(),
       });
       clearDraft();
+      reset();
       // Success toast is fired by the useCreateExpense hook's onSuccess handler.
       onClose();
     } catch (err) {
@@ -425,6 +444,7 @@ export function AddExpenseDialog({
     setFiatAmount("");
     setRateOverride("");
     setSplitType("equal");
+    setParticipantsCustomized(false);
     setCustom({});
     setPercent({});
     setMemo("");
@@ -703,7 +723,14 @@ export function AddExpenseDialog({
           )}
         </div>
 
-        <ParticipantPicker members={members} selected={participants} onChange={setParticipants} />
+          <ParticipantPicker
+            members={members}
+            selected={participants}
+            onChange={(selected) => {
+              setParticipants(selected);
+              setParticipantsCustomized(true);
+            }}
+          />
 
         <SplitCalculator
           key={calculatorKey}
@@ -741,11 +768,23 @@ export function AddExpenseDialog({
         />
 
         <div className="flex justify-end gap-2 pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!draft && !isRestored}
+            onClick={() => {
+              clearDraft();
+              reset();
+              toast.info("Expense draft discarded");
+            }}
+          >
+            Discard draft
+          </Button>
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" loading={pending} disabled={submitBlocked || !isFormValid || pending} data-testid="add-expense-confirm">
-            {pending ? (isOffline ? "Saving..." : "Submitting...") : isOffline ? "Save offline" : "Add Expense"}
+          <Button type="submit" loading={pending} disabled={submitBlocked || !isFormValid || pending || cooldown} data-testid="add-expense-confirm">
+            {pending ? (isOffline ? "Saving..." : "Submitting...") : cooldown ? "Please wait..." : isOffline ? "Save offline" : "Add Expense"}
           </Button>
         </div>
       </form>

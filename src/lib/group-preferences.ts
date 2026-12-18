@@ -5,6 +5,67 @@ export interface GroupPreferences {
   searchQuery?: string;
 }
 
+export type GroupListFilter = "all" | "active" | "archived";
+export type GroupListSortOrder = "newest" | "oldest" | "name-asc" | "name-desc";
+export type GroupListView = "grid" | "list";
+
+export interface GroupListPreferences {
+  filter: GroupListFilter;
+  sortOrder: GroupListSortOrder;
+  view: GroupListView;
+}
+
+export const DEFAULT_GROUP_LIST_PREFERENCES: GroupListPreferences = {
+  filter: "all",
+  sortOrder: "newest",
+  view: "grid",
+};
+
+const GROUP_LIST_STORAGE_KEY = "mergepay:group-list-preferences:v1";
+
+export function getStoredGroupListPreferences(): GroupListPreferences {
+  const storage = getStorage();
+  if (!storage) return { ...DEFAULT_GROUP_LIST_PREFERENCES };
+
+  try {
+    const raw = storage.getItem(GROUP_LIST_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_GROUP_LIST_PREFERENCES };
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ...DEFAULT_GROUP_LIST_PREFERENCES };
+    }
+    const value = parsed as Record<string, unknown>;
+    return {
+      filter:
+        value.filter === "active" || value.filter === "archived" || value.filter === "all"
+          ? value.filter
+          : DEFAULT_GROUP_LIST_PREFERENCES.filter,
+      sortOrder:
+        value.sortOrder === "oldest" ||
+        value.sortOrder === "name-asc" ||
+        value.sortOrder === "name-desc" ||
+        value.sortOrder === "newest"
+          ? value.sortOrder
+          : DEFAULT_GROUP_LIST_PREFERENCES.sortOrder,
+      view: value.view === "list" || value.view === "grid" ? value.view : DEFAULT_GROUP_LIST_PREFERENCES.view,
+    };
+  } catch {
+    return { ...DEFAULT_GROUP_LIST_PREFERENCES };
+  }
+}
+
+export function setStoredGroupListPreferences(
+  preferences: GroupListPreferences
+): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(GROUP_LIST_STORAGE_KEY, JSON.stringify(preferences));
+  } catch {
+    // Ignore storage quota or disabled storage errors.
+  }
+}
+
 export const DEFAULT_GROUP_PREFERENCES: GroupPreferences = {
   activeTab: "overview",
   sortOrder: "newest",

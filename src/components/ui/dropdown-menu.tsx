@@ -330,7 +330,7 @@ export function DropdownMenuItem({
         onSelect();
       }}
       className={cn(
-        "flex w-full items-start gap-3 rounded-lg border-2 border-transparent px-3 py-2 text-left transition-colors focus:outline-none",
+        "flex min-h-[44px] w-full items-start gap-3 rounded-lg border-2 border-transparent px-3 py-2 text-left transition-colors focus:outline-none",
         disabled
           ? "cursor-not-allowed opacity-50"
           : "hover:border-ink hover:bg-lime-pale focus:border-ink focus:bg-lime-pale",
@@ -380,7 +380,7 @@ export function DropdownMenuRadioItem({
         if (!checked) onSelect();
       }}
       className={cn(
-        "flex w-full items-center gap-3 rounded-lg border-2 border-transparent px-3 py-2 text-left transition-colors focus:outline-none",
+        "flex min-h-[44px] w-full items-center gap-3 rounded-lg border-2 border-transparent px-3 py-2 text-left transition-colors focus:outline-none",
         disabled
           ? "cursor-not-allowed opacity-50"
           : "hover:border-ink hover:bg-lime-pale focus:border-ink focus:bg-lime-pale",
