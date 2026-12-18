@@ -27,7 +27,7 @@ function currentUser(me: { user?: User } | undefined): User | null {
   return null;
 }
 
-export function useCreateExpenseMutation(groupId: string) {
+export function useCreateExpenseMutation(groupId: string, options?: { onSuccess?: () => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({
