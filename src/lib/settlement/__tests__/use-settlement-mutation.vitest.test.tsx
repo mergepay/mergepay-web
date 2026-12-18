@@ -68,13 +68,13 @@ describe("useSettleGroupMutation (#375)", () => {
 
     const { result } = renderHook(() => useSettleGroupMutation("g1"), { wrapper });
 
-    let mutationPromise: Promise<unknown>;
     await act(async () => {
-      mutationPromise = result.current.mutateAsync({
-        groupId: "g1",
-        request: settlementRequest,
-      });
-      await expect(mutationPromise!).rejects.toThrow();
+      await expect(
+        result.current.mutateAsync({
+          groupId: "g1",
+          request: settlementRequest,
+        })
+      ).rejects.toThrow();
     });
 
     // Verify optimistic balance applied immediately and then rolled back on error
