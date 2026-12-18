@@ -62,8 +62,8 @@ export function createStellarAsset(assetCode: string, assetIssuer?: string | nul
   const code = assetCode.trim().toUpperCase();
   const asset = (code === "XLM" || !assetIssuer) ? Asset.native() : new Asset(code, assetIssuer.trim());
   return Object.assign(asset, {
-    isNative() {
-      return this.isNative_ ? this.isNative_() : (this as any).code === "XLM" || !(this as any).issuer;
+    isNative(): boolean {
+      return asset.isNative();
     }
   });
 }
