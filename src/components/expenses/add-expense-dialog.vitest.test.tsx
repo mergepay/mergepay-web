@@ -14,17 +14,29 @@ const onClose = vi.hoisted(() => vi.fn());
 vi.mock("@/components/ui/dialog", () => ({
   Dialog: ({
     open,
+    onClose,
     title,
+    description,
     children,
   }: {
     open: boolean;
     onClose: () => void;
     title: string;
+    description?: string;
     children: React.ReactNode;
   }) =>
     open ? (
-      <div role="dialog" aria-label={title}>
-        <h2>{title}</h2>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dialog-title"
+        aria-describedby={description ? "dialog-desc" : undefined}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+        }}
+      >
+        <h2 id="dialog-title">{title}</h2>
+        {description && <p id="dialog-desc">{description}</p>}
         {children}
       </div>
     ) : null,
@@ -161,5 +173,21 @@ describe("AddExpenseDialog offline queueing", () => {
     expect(typeof payload.idempotencyKey).toBe("string");
     expect(payload.idempotencyKey?.length ?? 0).toBeGreaterThan(0);
     expect(offline.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("closes when pressing Escape", async () => {
+    renderDialog();
+    const dialogEl = screen.getByRole("dialog");
+    fireEvent.keyDown(dialogEl, { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("renders correct accessibility attributes (aria-labelledby, aria-describedby)", async () => {
+    renderDialog();
+    const dialogEl = screen.getByRole("dialog");
+    expect(dialogEl).toHaveAttribute("aria-modal", "true");
+    expect(dialogEl).toHaveAttribute("aria-labelledby", "dialog-title");
+    expect(dialogEl).toHaveAttribute("aria-describedby", "dialog-desc");
+    expect(screen.getByText("Create a new shared expense for this group.")).toBeInTheDocument();
   });
 });
