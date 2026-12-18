@@ -170,7 +170,7 @@ test.describe("group creation", () => {
     await submit.click();
 
     await expect(
-      dialog.getByText("Group service is temporarily unavailable")
+      page.getByText("Group service is temporarily unavailable")
     ).toBeVisible();
     // Still open, still holding what the user typed, still submittable.
     await expect(dialog).toBeVisible();
