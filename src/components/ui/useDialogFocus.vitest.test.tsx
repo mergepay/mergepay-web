@@ -96,7 +96,11 @@ describe("initial focus", () => {
         </Dialog>
       </>,
     );
-    screen.getByRole("button", { name: "Behind" }).focus();
+    // The page behind is hidden from assistive technology while the dialog
+    // is open (#896), so it is no longer in the accessibility tree.
+    const behind = screen.getByText("Behind", { selector: "button" });
+    expect(behind).toHaveAttribute("aria-hidden", "true");
+    behind.focus();
 
     await waitFor(() => expect(screen.getByRole("button", { name: "First" })).toHaveFocus());
   });
