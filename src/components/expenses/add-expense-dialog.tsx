@@ -285,6 +285,7 @@ export function AddExpenseDialog({
   );
 
   const {
+    register,
     handleSubmit: handleValidatedSubmit,
     reset: resetValidatedForm,
     formState: { isSubmitting: isValidatingOrSubmitting },
@@ -474,6 +475,8 @@ export function AddExpenseDialog({
 
         <div>
           <Label htmlFor="expense-title">Title</Label>
+          <input type="hidden" {...register("payerUserId")} />
+          <input type="hidden" {...register("assetCode")} />
           <Input
             id="expense-title"
             value={title}
@@ -484,6 +487,11 @@ export function AddExpenseDialog({
             aria-describedby={getError("title") ? "expense-title-error" : undefined}
             className={getError("title") ? "border-flamingo" : undefined}
           />
+          {getError("title") && (
+            <p className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+              {getError("title")}
+            </p>
+          )}
           <FieldError id="expense-title-error">{getError("title")}</FieldError>
         </div>
         <div>
@@ -502,6 +510,11 @@ export function AddExpenseDialog({
               : "expense-description-hint"}
             className={getError("description") ? "border-flamingo" : undefined}
           />
+          {getError("description") && (
+            <p className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+              {getError("description")}
+            </p>
+          )}
           <FieldError id="expense-description-error">
             {getError("description")}
           </FieldError>
@@ -625,6 +638,11 @@ export function AddExpenseDialog({
             aria-describedby={getError("amount") ? "expense-amount-error" : undefined}
             className={getError("amount") ? "border-flamingo" : undefined}
           />
+          {getError("amount") && (
+            <p className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+              {getError("amount")}
+            </p>
+          )}
           <FieldError id="expense-amount-error">{getError("amount")}</FieldError>
           {amountNotice && !getError("amount") && (
             <p id="expense-amount-notice" className="mt-1 text-xs text-ink/70 font-body" aria-live="polite">
@@ -698,6 +716,11 @@ export function AddExpenseDialog({
           onChange={handleSplitChange}
         />
 
+        {getError("shares") && (
+          <p className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+            {getError("shares")}
+          </p>
+        )}
         <FieldError id="expense-shares-error" badge="Split">{getError("shares")}</FieldError>
 
         <CurrencyTicker assetCode={asset.code} amount={amount || undefined} />
