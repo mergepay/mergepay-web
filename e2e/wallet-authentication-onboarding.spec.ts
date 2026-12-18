@@ -39,7 +39,7 @@ test.describe("Freighter wallet authentication and onboarding flow", () => {
 
     // 4. Verify successful onboarding & redirection to dashboard
     await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
-    await expect(page.getByRole("heading", { name: /dashboard|welcome|groups/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^dashboard$/i })).toBeVisible();
   });
 });
 
