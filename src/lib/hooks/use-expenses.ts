@@ -31,7 +31,7 @@ export function useCreateExpenseMutation(groupId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: CreateExpenseRequest) => api.createExpense(groupId, data, ""),
+    mutationFn: (data: CreateExpenseRequest) => api.createExpense(groupId, data),
     onMutate: async (newExpenseRequest) => {
       const expensesKey = qk.expenses(groupId);
       const balancesKey = qk.balances(groupId);
@@ -52,7 +52,7 @@ export function useCreateExpenseMutation(groupId: string) {
           payer,
         });
 
-        queryClient.setQueryData(expensesKey, (old: { expenses?: Expense[] } | undefined) => {
+        queryClient.setQueryData(expensesKey, (old: any) => {
           return insertOptimisticExpense(old, optimisticExpense);
         });
 
@@ -97,7 +97,7 @@ export function useDeleteExpenseMutation(groupId: string) {
       const previousExpenses = queryClient.getQueryData(expensesKey);
       const previousBalances = queryClient.getQueryData(balancesKey);
 
-      queryClient.setQueryData(expensesKey, (old: { expenses?: Expense[] } | undefined) => {
+      queryClient.setQueryData(expensesKey, (old: any) => {
         return removeOptimisticExpense(old, expenseId);
       });
 
