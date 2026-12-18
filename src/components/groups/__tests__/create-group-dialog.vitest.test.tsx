@@ -1,8 +1,16 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CreateGroupDialog } from "../create-group-dialog";
 import { dialogStack } from "@/lib/dialog";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false },
+    mutations: { retry: false },
+  },
+});
 
 vi.mock("next/navigation", () => (
   {
@@ -20,7 +28,11 @@ describe("CreateGroupDialog accessibility and focus trapping (#722)", () => {
   });
 
   it("renders with dialog role, aria-modal, and aria-labelledby", async () => {
-    render(<CreateGroupDialog open={true} onClose={() => {}} />);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CreateGroupDialog open={true} onClose={() => {}} />
+      </QueryClientProvider>
+    );
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeInTheDocument();
     expect(dialog).toHaveAttribute("aria-modal", "true");
@@ -29,7 +41,11 @@ describe("CreateGroupDialog accessibility and focus trapping (#722)", () => {
 
   it("invokes onClose when Escape is pressed", () => {
     const onClose = vi.fn();
-    render(<CreateGroupDialog open={true} onClose={onClose} />);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CreateGroupDialog open={true} onClose={onClose} />
+      </QueryClientProvider>
+    );
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalled();
   });
