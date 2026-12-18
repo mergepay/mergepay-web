@@ -53,7 +53,7 @@ export function useCreateExpenseMutation(groupId: string) {
         });
 
         queryClient.setQueryData(expensesKey, (old: any) => {
-          return insertOptimisticExpense(old, optimisticExpense);
+          return insertOptimisticExpense(old, optimisticExpense, groupId);
         });
 
         queryClient.setQueryData(balancesKey, (old: any) => {
@@ -98,7 +98,7 @@ export function useDeleteExpenseMutation(groupId: string) {
       const previousBalances = queryClient.getQueryData(balancesKey);
 
       queryClient.setQueryData(expensesKey, (old: any) => {
-        return removeOptimisticExpense(old, expenseId);
+        return removeOptimisticExpense(old, expenseId, groupId);
       });
 
       return { previousExpenses, previousBalances };
