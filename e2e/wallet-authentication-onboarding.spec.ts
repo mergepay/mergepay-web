@@ -1,7 +1,7 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, signIn, test, type Page, type Route } from "./fixtures/mergepay";
 
 /**
- * End-to-end test suite for Freighter wallet authentication and onboarding flow.
+ * End-to-end test suite for Freighter wallet authentication and onboarding flow (#1085).
  * 
  * Verifies:
  * - Visiting the landing page and navigating to login/connect.
@@ -11,6 +11,37 @@ import { expect, test, type Page, type Route } from "@playwright/test";
  */
 
 test.describe.configure({ timeout: 60_000 });
+
+test.describe("Freighter wallet authentication and onboarding flow", () => {
+  test("visits landing page, connects wallet via Freighter, completes SEP-10 auth, and verifies dashboard redirection", async ({
+    page,
+  }) => {
+    // 1. Visit landing page
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/$/);
+
+    // 2. Navigate to login / connect page
+    const loginLink = page.locator('header a[href="/login"], a:has-text("Sign In"), a:has-text("Connect")').first();
+    if (await loginLink.isVisible()) {
+      await loginLink.click();
+    } else {
+      await page.goto("/login");
+    }
+    await expect(page).toHaveURL(/\/login$/);
+
+    // 3. Verify connect button and sign in using the shared robust fixture helper
+    const connectButton = page.getByRole("button", { name: /connect freighter/i });
+    await expect(connectButton).toBeVisible();
+
+    // signIn fixture sets up the Freighter mock and completes the auth flow
+    await signIn(page);
+
+    // 4. Verify successful onboarding & redirection to dashboard
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: /dashboard|welcome|groups/i })).toBeVisible();
+  });
+});
+
 
 const NETWORK_ALIASES: Record<string, "public" | "testnet"> = {
   public: "public",
@@ -117,76 +148,3 @@ async function mockFreighter(page: Page): Promise<void> {
     wallet
   );
 }
-
-test.describe("Freighter wallet authentication and onboarding flow", () => {
-  test("visits landing page, connects wallet via Freighter, completes SEP-10 auth, and verifies dashboard redirection", async ({
-    page,
-  }) => {
-    await mockFreighter(page);
-
-    // Intercept API calls to mock authentication and session state
-    await page.route("**/api/**", async (route: Route) => {
-      const request = route.request();
-      const url = new URL(request.url());
-      const path = url.pathname;
-      const method = request.method();
-
-      const json = (body: unknown, status = 200) =>
-        route.fulfill({
-          status,
-          contentType: "application/json",
-          body: JSON.stringify(body),
-        });
-
-      if (path === "/api/health") {
-        return json({ status: "ok", timestamp: new Date().toISOString() });
-      }
-
-      if (path === "/api/auth/challenge" && method === "POST") {
-        return json({
-          transaction: "AAAAAgAAAAA=",
-          networkPassphrase: NETWORK_PASSPHRASE,
-        });
-      }
-
-      if (path === "/api/auth/verify" && method === "POST") {
-        return json({
-          token: sessionToken(),
-          user: MOCK_USER,
-        });
-      }
-
-      if (path === "/api/me") {
-        return json({ user: MOCK_USER });
-      }
-
-      if (path === "/api/groups") {
-        return json({ groups: [] });
-      }
-
-      return json({ error: "Not found" }, 404);
-    });
-
-    // 1. Visit landing page
-    await page.goto("/");
-    await expect(page).toHaveURL(/\/$/);
-
-    // 2. Navigate to login / connect page
-    const loginLink = page.locator('header a[href="/login"], a:has-text("Sign In"), a:has-text("Connect")').first();
-    if (await loginLink.isVisible()) {
-      await loginLink.click();
-    } else {
-      await page.goto("/login");
-    }
-    await expect(page).toHaveURL(/\/login$/);
-
-    // 3. Verify connect button and trigger connection / authentication
-    const connectButton = page.getByRole("button", { name: /connect freighter/i });
-    await expect(connectButton).toBeVisible();
-    await connectButton.click();
-
-    // 4. Verify successful onboarding & redirection to dashboard
-    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
-    await expect(page.getByRole("heading", { name: /dashboard|welcome|groups/i })).toBeVisible();
-  });
-});
