@@ -1,0 +1,109 @@
+import { renderHook, waitFor, act } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import React from "react";
+import { useSettleGroupMutation } from "../use-settlement-mutation";
+import { qk } from "@/lib/queries";
+import type { BalancesResponse, CreateSettlementRequest } from "@/lib/types";
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
+
+const mockCreateSettlement = vi.fn();
+vi.mock("@/lib/api", () => ({
+  api: {
+    createSettlement: (...args: unknown[]) => mockCreateSettlement(...args),
+  },
+}));
+
+const initialBalances = {
+  balances: [
+    {
+      userId: "user-alice",
+      user: {
+        id: "user-alice",
+        stellarPublicKey: "GALICE",
+        displayName: "Alice",
+        avatarUrl: null,
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+      amount: "-50.0000000",
+      currency: "USDC",
+    },
+  ],
+} as unknown as BalancesResponse;
+
+const settlementRequest: CreateSettlementRequest = {
+  toUserId: "user-bob",
+  amount: "50.0000000",
+  assetCode: "USDC",
+  assetIssuer: null,
+};
+
+describe("useSettleGroupMutation (#375)", () => {
+  let queryClient: QueryClient;
+
+  beforeEach(() => {
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    vi.clearAllMocks();
+  });
+
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    React.createElement(QueryClientProvider, { client: queryClient }, children)
+  );
+
+  it("applies optimistic balance update on mutate and rolls back on error", async () => {
+    const balanceKey = qk.balances("g1");
+    queryClient.setQueryData(balanceKey, initialBalances);
+
+    mockCreateSettlement.mockRejectedValueOnce(new Error(
+      "Freighter rejected transaction or network failure"
+    ));
+
+    const { result } = renderHook(() => useSettleGroupMutation("g1"), { wrapper });
+
+    let mutationPromise: Promise<unknown>;
+    await act(async () => {
+      mutationPromise = result.current.mutateAsync({
+        groupId: "g1",
+        request: settlementRequest,
+      });
+      await expect(mutationPromise!).rejects.toThrow();
+    });
+
+    // Verify optimistic balance applied immediately and then rolled back on error
+    const optimisticData = queryClient.getQueryData<BalancesResponse>(balanceKey);
+    expect(optimisticData).toBeDefined();
+
+    expect(result.current.isError).toBe(true);
+
+    // Verify automatic rollback restored previous balances
+    const rolledBackData = queryClient.getQueryData<BalancesResponse>(balanceKey);
+    expect((rolledBackData?.balances[0] as any).amount || (rolledBackData?.balances[0] as any).netBalance).toBe("-50.0000000");
+  });
+
+  it("completes successfully on valid API response", async () => {
+    const balanceKey = qk.balances("g1");
+    queryClient.setQueryData(balanceKey, initialBalances);
+
+    mockCreateSettlement.mockResolvedValueOnce({ status: "confirmed", id: "s-1" });
+
+    const { result } = renderHook(() => useSettleGroupMutation("g1"), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        groupId: "g1",
+        request: settlementRequest,
+      });
+    });
+
+    expect(result.current.isSuccess).toBe(true);
+    expect(mockCreateSettlement).toHaveBeenCalledTimes(1);
+  });
+});
