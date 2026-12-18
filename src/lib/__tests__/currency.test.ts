@@ -81,6 +81,34 @@ describe("calculateGroupBalances", () => {
         groupId: "g1",
         payerUserId: "user-1",
         payer: userA,
+        title: "Mixed Asset Dinner",
+        description: null,
+        amount: "100.0000000",
+        assetCode: "USDC",
+        assetIssuer: null,
+        splitType: "equal",
+        memo: null,
+        receiptUrl: null,
+        createdAt: "2026-01-01",
+        shares: [
+          { id: "s1", expenseId: "e1", userId: "user-1", user: userA, shareAmount: "50.0000000", status: "pending" },
+          { id: "s2", expenseId: "e1", userId: "user-2", user: userB, shareAmount: "50.0000000", status: "pending" },
+        ],
+      },
+    ];
+
+    const rates = { XLM: 0.1, USDC: 1.0 };
+    const balances = calculateGroupBalances(expenses, members, rates);
+    assert.ok(balances.length >= 2);
+  });
+
+  it("handles cross-currency consolidation and zero rate fallback", () => {
+    const expenses: Expense[] = [
+      {
+        id: "e1",
+        groupId: "g1",
+        payerUserId: "user-1",
+        payer: userA,
         title: "XLM Expense",
         description: null,
         amount: "100.0000000",
