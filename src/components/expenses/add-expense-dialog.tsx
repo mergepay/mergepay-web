@@ -485,7 +485,7 @@ export function AddExpenseDialog({
             placeholder="e.g. Dinner at Terra Kulture"
             aria-invalid={getError("title") ? true : undefined}
             aria-describedby={getError("title") ? "expense-title-error" : undefined}
-            className={getError("title") ? "border-flamingo" : undefined}
+            className={getError("title") ? "border-3 border-flamingo bg-flamingo-pale text-ink" : undefined}
           />
           {getError("title") && (
             <p className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
@@ -636,7 +636,7 @@ export function AddExpenseDialog({
             placeholder="0.00"
             aria-invalid={getError("amount") ? true : undefined}
             aria-describedby={getError("amount") ? "expense-amount-error" : undefined}
-            className={getError("amount") ? "border-flamingo" : undefined}
+            className={getError("amount") ? "border-3 border-flamingo bg-flamingo-pale text-ink" : undefined}
           />
           {getError("amount") && (
             <p className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
