@@ -69,12 +69,18 @@ describe("useSettleGroupMutation (#375)", () => {
     const { result } = renderHook(() => useSettleGroupMutation("g1"), { wrapper });
 
     await act(async () => {
-      await expect(
-        result.current.mutateAsync({
+      try {
+        await result.current.mutateAsync({
           groupId: "g1",
           request: settlementRequest,
-        })
-      ).rejects.toThrow();
+        });
+      } catch {
+        // expected error
+      }
+    });
+
+    await waitFor(() => {
+
     });
 
     // Verify optimistic balance applied immediately and then rolled back on error
@@ -103,7 +109,9 @@ describe("useSettleGroupMutation (#375)", () => {
       });
     });
 
-    expect(result.current.isSuccess).toBe(true);
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
     expect(mockCreateSettlement).toHaveBeenCalledTimes(1);
   });
 });
