@@ -58,12 +58,17 @@ export function formatStellarAssetDisplay(
 /**
  * Create a Stellar SDK Asset instance from code and issuer.
  */
-export function createStellarAsset(assetCode: string, assetIssuer?: string | null): Asset & { isNative(): boolean } {
+export function createStellarAsset(assetCode: string, assetIssuer?: string | null): Asset {
   const code = assetCode.trim().toUpperCase();
-  const asset = (code === "XLM" || !assetIssuer) ? Asset.native() : new Asset(code, assetIssuer.trim());
-  return Object.assign(asset, {
-    isNative(): boolean {
-      return asset.isNative();
-    }
-  });
+  return (code === "XLM" || !assetIssuer) ? Asset.native() : new Asset(code, assetIssuer.trim());
+}
+
+/**
+ * Format an Asset instance or code/issuer into a display string.
+ */
+export function formatAsset(asset: Asset): string {
+  if (asset.isNative()) {
+    return "XLM";
+  }
+  return `${asset.getCode()}:${asset.getIssuer()}`;
 }
