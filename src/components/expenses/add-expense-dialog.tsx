@@ -452,6 +452,7 @@ export function AddExpenseDialog({
       onClose={onClose}
       title="Add Expense"
       description="Create a new shared expense for this group."
+      dismissible={!pending}
     >
       <form onSubmit={handleValidatedSubmit(handleValidSubmit, handleInvalidSubmit)} className="space-y-4">
         {isRestored && (

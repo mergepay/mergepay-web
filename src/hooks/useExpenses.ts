@@ -29,13 +29,50 @@ export function useCreateExpense() {
       if (!res.ok) throw new Error('Failed to create expense');
       return res.json();
     },
-    onSuccess: () => {
+    onMutate: async (newExpense: ExpenseInput) => {
+      await queryClient.cancelQueries({ queryKey: ['expenses'] });
+      const previousExpenses = queryClient.getQueryData(['expenses']);
+
+      const optimisticExpense = {
+        id: 'temp-' + Date.now(),
+        groupId: newExpense.groupId || 'default',
+        title: newExpense.description,
+        description: newExpense.description,
+        amount: String(newExpense.amount),
+        assetCode: 'XLM',
+        assetIssuer: null,
+        splitType: 'equal',
+        memo: null,
+        receiptUrl: null,
+        createdAt: new Date().toISOString(),
+        payerUserId: newExpense.paidBy,
+        payer: { id: newExpense.paidBy, stellarPublicKey: '', displayName: 'You', avatarUrl: null, createdAt: new Date().toISOString() },
+        shares: [],
+      };
+
+      queryClient.setQueryData(['expenses'], (old: any) => {
+        if (!old) return [optimisticExpense];
+        if (Array.isArray(old)) return [optimisticExpense, ...old];
+        if (old.expenses && Array.isArray(old.expenses)) {
+          return { ...old, expenses: [optimisticExpense, ...old.expenses] };
+        }
+        return [optimisticExpense];
+      });
+
+      return { previousExpenses };
+    },
+    onError: (_err, _newExpense, context: any) => {
+      if (context?.previousExpenses) {
+        queryClient.setQueryData(['expenses'], context.previousExpenses);
+      }
+      toast.error('Failed to create expense. Please try again.');
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
       queryClient.invalidateQueries({ queryKey: ['balances'] });
-      toast.success('Expense created successfully!');
     },
-    onError: () => {
-      toast.error('Failed to create expense. Please try again.');
+    onSuccess: () => {
+      toast.success('Expense created successfully!');
     },
   });
 }
