@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from "@playwright/test";
-import { test as authTest } from "./fixtures/mergepay";
+import { signIn, test as authTest } from "./fixtures/mergepay";
 
 /**
  * Mobile viewport smoke tests covering landing page responsiveness,
@@ -49,10 +49,10 @@ authTest.describe("mobile authenticated navigation drawer", () => {
     const pageErrors = trackPageErrors(page);
     api.seedGroup("Mobile Squad");
 
-    await page.goto("/dashboard");
+    await signIn(page);
     await expect(page).toHaveURL(/\/dashboard$/);
 
-    const openMenuButton = page.getByRole("button", { name: /open navigation menu/i });
+    const openMenuButton = page.getByRole("button", { name: /^open menu$/i });
     await expect(openMenuButton).toBeVisible();
     await openMenuButton.click();
 

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./fixtures/mergepay";
+import { signIn, test } from "./fixtures/mergepay";
 
 /**
  * Authenticated dashboard rendering & core navigation smoke suite (#1001).
@@ -23,10 +23,10 @@ test.describe("dashboard rendering smoke", () => {
     api.seedGroup("Lisbon Trip");
     api.seedGroup("House Rent");
 
-    await page.goto("/dashboard");
+    await signIn(page);
 
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
     await expect(page.getByText("Lisbon Trip")).toBeVisible();
     await expect(page.getByText("House Rent")).toBeVisible();
 
@@ -37,20 +37,22 @@ test.describe("dashboard rendering smoke", () => {
     const pageErrors = trackPageErrors(page);
     api.seedGroup("Core Nav Group");
 
-    await page.goto("/dashboard");
+    await signIn(page);
     await expect(page).toHaveURL(/\/dashboard$/);
 
-    await page.getByRole("link", { name: /^groups$/i }).first().click();
+    const sidebar = page.locator("aside");
+
+    await sidebar.getByRole("link", { name: "Groups", exact: true }).click();
     await expect(page).toHaveURL(/\/groups$/);
     await expect(page.getByText("Core Nav Group")).toBeVisible();
 
-    await page.getByRole("link", { name: /^history$/i }).first().click();
+    await sidebar.getByRole("link", { name: "History", exact: true }).click();
     await expect(page).toHaveURL(/\/history$/);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
 
-    await page.getByRole("link", { name: /^settings$/i }).first().click();
+    await sidebar.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings$/);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
 
     expect(pageErrors).toEqual([]);
   });
