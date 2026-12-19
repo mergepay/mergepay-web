@@ -452,6 +452,7 @@ export function AddExpenseDialog({
       onClose={onClose}
       title="Add Expense"
       description="Create a new shared expense for this group."
+      dismissible={!pending}
     >
       <form onSubmit={handleValidatedSubmit(handleValidSubmit, handleInvalidSubmit)} className="space-y-4">
         {isRestored && (
@@ -741,7 +742,7 @@ export function AddExpenseDialog({
         />
 
         <div className="flex justify-end gap-2 pt-4">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
           <Button type="submit" loading={pending} disabled={submitBlocked || !isFormValid || pending} data-testid="add-expense-confirm">
