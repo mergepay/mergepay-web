@@ -7,6 +7,7 @@ import {
   insertOptimisticExpense,
   isOptimisticExpenseId,
   patchOptimisticShareStatus,
+  reconcileOptimisticExpense,
   removeOptimisticExpense,
   shareAmountForRequest,
 } from "../optimistic";
@@ -404,6 +405,44 @@ describe("applyOptimisticSettlement", () => {
         amount: "1",
       }),
       legacy
+    );
+  });
+});
+
+describe("reconcileOptimisticExpense", () => {
+  it("replaces an optimistic entry in ExpensesResponse with the confirmed server expense", () => {
+    const optimistic: Expense = { ...expense("optimistic-expense-1"), isOptimistic: true };
+    const confirmed = expense("exp-server-42");
+    const existing = expense("exp-older");
+
+    const next = reconcileOptimisticExpense(
+      { expenses: [optimistic, existing] },
+      optimistic.id,
+      confirmed
+    );
+
+    assert.deepEqual(
+      next.expenses.map((e) => e.id),
+      ["exp-server-42", "exp-older"]
+    );
+    assert.equal(next.expenses[0].isOptimistic, undefined);
+  });
+
+  it("replaces an optimistic entry inside infinite-query pages without duplicating", () => {
+    const optimistic: Expense = { ...expense("optimistic-expense-2"), isOptimistic: true };
+    const confirmed = expense("exp-server-99");
+    const older = expense("exp-1");
+
+    const cache = {
+      pages: [{ expenses: [optimistic, older] }],
+      pageParams: [undefined],
+    };
+
+    const next = reconcileOptimisticExpense(cache, optimistic.id, confirmed);
+
+    assert.deepEqual(
+      next.pages[0].expenses.map((e) => e.id),
+      ["exp-server-99", "exp-1"]
     );
   });
 });

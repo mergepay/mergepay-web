@@ -56,6 +56,7 @@ import {
   findExpenseInCaches,
   insertOptimisticExpense,
   patchOptimisticShareStatus,
+  reconcileOptimisticExpense,
   removeOptimisticExpense,
   replacePendingInvite,
   reverseOptimisticExpenseBalances,
@@ -915,11 +916,12 @@ export function useCreateExpense(groupId: string) {
       const previousActivity = qc.getQueryData<GroupActivityResponse>(activityKey);
 
       const payer = me.data?.user ?? useAuth.getState().user;
+      let optimisticId: string | undefined;
 
       // Insert the new expense at the top of the list straight away (#375).
       // It carries `isOptimistic`, which the expense card renders dimmed with
-      // a "Saving…" badge until the invalidation refetch replaces it with the
-      // server's copy (or the rollback below removes it).
+      // a "Saving…" badge until the server response reconciles it (or the
+      // rollback below removes it).
       if (payer) {
         const detail = qc.getQueryData<GroupDetail>(qk.group(groupId));
         const memberById = new Map(
@@ -933,6 +935,7 @@ export function useCreateExpense(groupId: string) {
             memberById.get(userId) ??
             (payer.id === userId ? payer : undefined),
         });
+        optimisticId = optimisticExpense.id;
         qc.setQueriesData({ queryKey: expensesKey }, (old: unknown) =>
           insertOptimisticExpense(old, optimisticExpense)
         );
@@ -964,7 +967,7 @@ export function useCreateExpense(groupId: string) {
         return calculateOptimisticActivityList(old, optEvent);
       });
 
-      return { previousExpenses, previousBalances, previousActivity };
+      return { previousExpenses, previousBalances, previousActivity, optimisticId };
     },
     // On failure, revert back to saved snapshot and display error toast
     onError: (err, _variables, context) => {
@@ -982,8 +985,13 @@ export function useCreateExpense(groupId: string) {
       track("expense_create_failed", { errorCode: telemetryErrorCode(err) });
       handleApiError(err, "Failed to create expense. Balances and activity reverted.");
     },
-    // Confirm the expense landed on the server and notify the user.
-    onSuccess: (_data, vars) => {
+    // Confirm the expense landed on the server and reconcile the optimistic entry immediately.
+    onSuccess: (response, vars, context) => {
+      if (response?.expense) {
+        qc.setQueriesData({ queryKey: qk.expenses(groupId) }, (old: unknown) =>
+          reconcileOptimisticExpense(old, context?.optimisticId, response.expense)
+        );
+      }
       track("expense_created", { splitType: vars.splitType, participantCount: vars.shares.length });
       toast.success("Expense added successfully");
       // Keep the transaction history in sync alongside the group list so
