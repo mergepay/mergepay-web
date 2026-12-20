@@ -283,12 +283,85 @@ export const expenseFormSchema = z
 
 export interface ExpenseFormAsset {
   code: string;
-  issuer: string | null;
+  issuer?: string | null;
   /**
    * Decimal places this asset accepts (0–7). Omitted means the default for
    * the code from `ASSET_DECIMAL_PLACES`, which is Stellar's 7-decimal max.
    */
   decimals?: number;
+}
+
+export function parseAmountStroops(value: string): bigint | null {
+  const trimmed = value.trim();
+  if (!/^\d+(?:\.\d{1,7})?$/.test(trimmed)) return null;
+  try {
+    return parseUnits(trimmed);
+  } catch {
+    return null;
+  }
+}
+
+export function parsePercentBasisPoints(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) return null;
+  const num = Number(trimmed);
+  if (isNaN(num) || num < 0 || num > 100) return null;
+  return Math.round(num * 100);
+}
+
+export interface SplitCalculation {
+  mode: "equal" | "custom" | "percentage";
+  balance: "balanced" | "under" | "over";
+  totalStroops: bigint;
+  allocatedStroops: bigint;
+  remainingStroops: bigint;
+  percentTotalBp?: number;
+}
+
+export function calculateSplit(
+  mode: "equal" | "custom" | "percentage",
+  totalAmountStr: string,
+  allocations: readonly { amount?: string; percent?: string }[]
+): SplitCalculation {
+  const totalStroops = parseAmountStroops(totalAmountStr) ?? 0n;
+  if (mode === "equal") {
+    return {
+      mode,
+      balance: "balanced",
+      totalStroops,
+      allocatedStroops: totalStroops,
+      remainingStroops: 0n,
+    };
+  }
+  if (mode === "custom") {
+    let sum = 0n;
+    for (const alloc of allocations) {
+      const s = parseAmountStroops(alloc.amount ?? "");
+      if (s !== null) sum += s;
+    }
+    const diff = sum - totalStroops;
+    return {
+      mode,
+      balance: diff === 0n ? "balanced" : diff < 0n ? "under" : "over",
+      totalStroops,
+      allocatedStroops: sum,
+      remainingStroops: totalStroops - sum,
+    };
+  }
+  let percentTotalBp = 0;
+  for (const alloc of allocations) {
+    const bp = parsePercentBasisPoints(alloc.percent ?? "");
+    if (bp !== null) percentTotalBp += bp;
+  }
+  const bpDiff = percentTotalBp - FULL_PERCENT_BP;
+  return {
+    mode,
+    balance: bpDiff === 0 ? "balanced" : bpDiff < 0 ? "under" : "over",
+    totalStroops,
+    allocatedStroops: 0n,
+    remainingStroops: 0n,
+    percentTotalBp,
+  };
 }
 
 export interface ExpenseFormSchemaOptions {
