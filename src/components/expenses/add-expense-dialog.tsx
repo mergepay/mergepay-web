@@ -92,7 +92,7 @@ export function AddExpenseDialog({
       assetCode: "XLM",
       payerUserId: currentUserId,
       splitType: "equal",
-      shares: members.map((m) => ({ userId: m.userId })),
+      shares: members.map((m) => ({ userId: m.userId, weight: 1 })),
       memo: "",
     },
   });
@@ -591,6 +591,9 @@ export function AddExpenseDialog({
           <Input
             id="expense-amount"
             {...register("amount", {
+              onChange: (e) => {
+                setAmount(e.target.value);
+              },
               onBlur: (e) => {
                 const val = e.target.value.trim();
                 if (val === "") return;
@@ -617,7 +620,7 @@ export function AddExpenseDialog({
             inputMode="decimal"
             autoComplete="off"
             placeholder="0.00"
-            aria-invalid={form.formState.errors.amount ? "true" : undefined}
+            aria-invalid={!!form.formState.errors.amount}
             aria-describedby={form.formState.errors.amount ? "expense-amount-error" : undefined}
             className={form.formState.errors.amount ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
