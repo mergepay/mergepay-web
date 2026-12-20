@@ -1,8 +1,7 @@
 "use client";
 
-import React, { type ReactNode } from "react";
+import React, { type ReactNode, type ErrorInfo } from "react";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-
 
 interface Props {
   children: ReactNode;

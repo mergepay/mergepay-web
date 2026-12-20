@@ -5,43 +5,7 @@ import { MAX_STROOPS } from "../validation";
 import { mergepayMemoSchema } from "./memo";
 import { countDecimalPlaces, getAssetDecimalPlaces } from "../amountSanitize";
 
-export const createExpenseFormSchema = (params: { memberIds: string[]; supportedAssets: { code: string; issuer?: string }[] }) => {
-  const memberSet = new Set(params.memberIds);
-  const assetCodes = params.supportedAssets.map((a) => a.code);
 
-  return z.object({
-    title: z.string().min(1, "Title is required").max(100, "Title must be 100 characters or less"),
-    description: z.string().max(500, "Description must be 500 characters or less").optional(),
-    amount: z
-      .string()
-      .min(1, "Amount is required")
-      .refine((val) => {
-        const num = Number(val);
-        return !isNaN(num) && num > 0;
-      }, "Amount must be greater than zero"),
-    assetCode: z.string().refine((code) => assetCodes.includes(code), "Unsupported currency/asset"),
-    assetIssuer: z.string().optional(),
-    payerUserId: z.string().min(1, "Payer is required"),
-    splitType: z.enum(["equal", "exact", "percentage", "shares"], {
-      required_error: "Split type is required",
-    }),
-    shares: z
-      .array(
-        z.object({
-          userId: z.string().refine((id) => memberSet.has(id), "Invalid participant in split"),
-          amount: z.string().optional(),
-          percent: z.number().optional(),
-          weight: z.number().optional(),
-        })
-      )
-      .min(1, "Select at least one participant"),
-    memo: z
-      .string()
-      .max(28, "Memo must be 28 bytes or less")
-      .optional(),
-    receiptUrl: z.string().nullable().optional(),
-  });
-};
 
 
 /**
@@ -88,6 +52,31 @@ const ASSET_CODE_PATTERN = /^[A-Za-z0-9]{1,12}$/;
 const PLAIN_NUMBER = "Amount must be a plain number";
 
 const MAX_PRECISION = "Amount must have at most 7 decimal places";
+
+function hasControlCharacters(val: string): boolean {
+  return /[\x00-\x1F\x7F-\x9F]/.test(val);
+}
+
+function sanitizeText(val: string): string {
+  return val.replace(/[\x00-\x1F\x7F-\x9F]/g, "").trim();
+}
+
+const FULL_PERCENT_BP = 10000;
+
+function checkSplitPercent(percent?: number): string | null {
+  if (percent === undefined || isNaN(percent) || percent < 0 || percent > 100) {
+    return "invalid";
+  }
+  return null;
+}
+
+function splitPercentMessage(issue: string): string {
+  return "Enter a valid percentage between 0 and 100";
+}
+
+function formatBasisPoints(bp: number): string {
+  return (bp / 100).toFixed(2);
+}
 
 export const expenseFormSchema = z
   .object({
