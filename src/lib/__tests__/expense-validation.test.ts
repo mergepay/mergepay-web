@@ -136,4 +136,22 @@ describe("expense creation validation contract", () => {
     }
     assert.equal(parse({ amount: "922337203685.4775808" }).success, false);
   });
+
+  it("explicitly tests negative amounts, precision overflows, and invalid participant splits", () => {
+    const negResult = parse({ amount: "-10.5" });
+    assert.equal(negResult.success, false);
+
+    const precisionResult = parse({ amount: "10.12345678" });
+    assert.equal(precisionResult.success, false);
+
+    const badSplitResult = parse({
+      splitType: "custom",
+      amount: "10",
+      shares: [
+        { userId: "user-a", amount: "4" },
+        { userId: "user-b", amount: "4" },
+      ],
+    });
+    assert.equal(badSplitResult.success, false);
+  });
 });
