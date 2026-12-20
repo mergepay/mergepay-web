@@ -43,11 +43,11 @@ export function Dialog({
       const focusableElements = dialogNode.querySelectorAll<HTMLElement>(
         'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
       );
-      if (focusableElements.length > 0) {
-        focusableElements[0].focus();
-      } else {
-        dialogNode.focus();
-      }
+      const closeButton = dialogNode.querySelector<HTMLElement>('button[aria-label^="Close"]');
+      const targetElement = (focusableElements.length > 0 && focusableElements[0] !== closeButton)
+        ? focusableElements[0]
+        : (focusableElements.length > 1 ? focusableElements[1] : (focusableElements[0] || dialogNode));
+      targetElement.focus();
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
