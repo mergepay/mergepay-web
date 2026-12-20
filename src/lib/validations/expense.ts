@@ -314,7 +314,7 @@ export type SplitBalance = "balanced" | "under" | "over" | "invalid";
 export interface SplitCalculation {
   mode: "equal" | "custom" | "percentage";
   balance: SplitBalance;
-  totalStroops: bigint;
+  totalStroops: bigint | null;
   allocatedStroops: bigint;
   remainingStroops: bigint;
   percentTotalBp?: number;
