@@ -590,11 +590,34 @@ export function AddExpenseDialog({
           <Label htmlFor="expense-amount">Amount</Label>
           <Input
             id="expense-amount"
-            {...register("amount")}
+            {...register("amount", {
+              onBlur: (e) => {
+                const val = e.target.value.trim();
+                if (val === "") return;
+                if (/^\d+\.$/.test(val)) return;
+                const parsed = parseFloat(val);
+                if (!isNaN(parsed) && parsed >= 0) {
+                  const parts = val.split(".");
+                  if (parts.length === 2) {
+                    const normalized = `${parseInt(parts[0], 10)}.${parts[1]}`;
+                    if (normalized !== val) {
+                      form.setValue("amount", normalized, { shouldValidate: true, shouldDirty: true });
+                      setAmount(normalized);
+                    }
+                  } else if (parts.length === 1 && val.startsWith("0") && val.length > 1 && !val.startsWith("0.")) {
+                    const normalized = String(parseInt(val, 10));
+                    if (normalized !== val) {
+                      form.setValue("amount", normalized, { shouldValidate: true, shouldDirty: true });
+                      setAmount(normalized);
+                    }
+                  }
+                }
+              },
+            })}
             inputMode="decimal"
             autoComplete="off"
             placeholder="0.00"
-            aria-invalid={!!form.formState.errors.amount}
+            aria-invalid={form.formState.errors.amount ? "true" : undefined}
             aria-describedby={form.formState.errors.amount ? "expense-amount-error" : undefined}
             className={form.formState.errors.amount ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
