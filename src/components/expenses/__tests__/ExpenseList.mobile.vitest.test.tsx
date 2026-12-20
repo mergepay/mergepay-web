@@ -33,8 +33,6 @@ describe("ExpenseList mobile responsiveness", () => {
     render(
       <ExpenseList
         expenses={[sampleExpense]}
-        currentUserId="u1"
-        groupId="g1"
       />
     );
     expect(screen.getByText("Mobile Viewport Dinner")).toBeInTheDocument();

@@ -1,5 +1,6 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
 import { Dialog } from "../dialog";
 
 describe("Dialog Keyboard Navigation and Accessibility", () => {
@@ -16,7 +17,7 @@ describe("Dialog Keyboard Navigation and Accessibility", () => {
   });
 
   it("closes on Escape key press when dismissible", () => {
-    const handleClose = jest.fn();
+    const handleClose = vi.fn();
     render(
       <Dialog open={true} onClose={handleClose} title="Test Dialog">
         <button>Action</button>
