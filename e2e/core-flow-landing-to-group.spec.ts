@@ -42,7 +42,8 @@ test.describe("landing → wallet prompt → group creation (#1025)", () => {
     // 5. A valid group is created and opened.
     await dialog.getByLabel("Group name").fill("Abuja flatmates");
     await page.getByTestId("create-group-confirm").click();
-    await expect(page).toHaveURL(/\/groups\/grp-1(?:\?.*)?$/);
+    // The fake API names created groups grp-e2e-<n> (e2e/fixtures/mergepay.ts).
+    await expect(page).toHaveURL(/\/groups\/grp-e2e-1(\?[^#]*)?$/);
     await expect(page.getByTestId("group-title")).toHaveText("Abuja flatmates");
     await expect(dialog).toHaveCount(0);
 
@@ -58,7 +59,11 @@ test.describe("mobile navigation drawer (#1025)", () => {
     await page.getByTestId("login-connect").click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
-    const toggle = page.getByRole("button", { name: "Open menu" });
+    // Located by attribute: once the aria-modal drawer is open, role queries
+    // treat the header behind it as hidden, so a role locator stops matching.
+    const toggle = page.locator('header button[aria-controls="app-mobile-nav"]');
+    await expect(toggle).toHaveAccessibleName("Open menu");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
     const drawer = page.getByRole("dialog", { name: "Navigation menu" });
     await expect(drawer).toBeVisible();
