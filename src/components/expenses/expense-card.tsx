@@ -128,7 +128,7 @@ export function ExpenseCard({
       data-testid="expense-card"
       data-expense-id={expense.id}
     >
-      <div className="flex items-stretch">
+      <div className="flex flex-col sm:flex-row items-stretch">
         {selectable && (
           <button
             type="button"
