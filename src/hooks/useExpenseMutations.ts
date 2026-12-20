@@ -43,6 +43,7 @@ import {
   findExpenseInCaches,
   insertOptimisticExpense,
   patchOptimisticExpense,
+  reconcileOptimisticExpense,
   removeOptimisticExpense,
   reverseOptimisticExpenseBalances,
 } from "@/lib/optimistic";
@@ -168,7 +169,12 @@ export function useCreateExpenseMutation(groupId: string) {
       handleApiError(err, "Failed to create expense");
     },
 
-    onSuccess: () => {
+    onSuccess: (response, _data, context) => {
+      if (response?.expense) {
+        qc.setQueriesData({ queryKey: qk.expenses(groupId) }, (old: unknown) =>
+          reconcileOptimisticExpense(old, context?.optimisticId, response.expense)
+        );
+      }
       invalidate(expenseCacheKeys(groupId));
       qc.invalidateQueries({ queryKey: qk.activity(groupId) });
       qc.invalidateQueries({ queryKey: qk.history });

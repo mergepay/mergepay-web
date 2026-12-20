@@ -96,7 +96,7 @@ describe("initial focus", () => {
         </Dialog>
       </>,
     );
-    screen.getByRole("button", { name: "Behind" }).focus();
+    screen.getByText("Behind").focus();
 
     await waitFor(() => expect(screen.getByRole("button", { name: "First" })).toHaveFocus());
   });

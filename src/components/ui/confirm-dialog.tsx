@@ -25,7 +25,13 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   return (
-    <Dialog open={open} onClose={onCancel} title={title} description={description}>
+    <Dialog
+      open={open}
+      onClose={onCancel}
+      title={title}
+      description={description}
+      dismissible={!busy}
+    >
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="outline" onClick={onCancel} disabled={busy}>
           Cancel
