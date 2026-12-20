@@ -1,24 +1,48 @@
 import { z } from "zod";
-
 import { SETTLEMENT_ASSETS } from "../constants";
 import { isValidEd25519PublicKey } from "../strkey";
 import { MAX_STROOPS } from "../validation";
 import { mergepayMemoSchema } from "./memo";
 import { countDecimalPlaces, getAssetDecimalPlaces } from "../amountSanitize";
-import {
-  checkSplitPercent,
-  hasControlCharacters,
-  sanitizeText,
-  splitPercentMessage,
-} from "./sanitize";
-import {
-  FULL_PERCENT_BP,
-  calculateSplit,
-  formatBasisPoints,
-  parseAmountStroops,
-  parsePercentBasisPoints,
-  type SplitCalculation,
-} from "../split";
+
+export const createExpenseFormSchema = (params: { memberIds: string[]; supportedAssets: { code: string; issuer?: string }[] }) => {
+  const memberSet = new Set(params.memberIds);
+  const assetCodes = params.supportedAssets.map((a) => a.code);
+
+  return z.object({
+    title: z.string().min(1, "Title is required").max(100, "Title must be 100 characters or less"),
+    description: z.string().max(500, "Description must be 500 characters or less").optional(),
+    amount: z
+      .string()
+      .min(1, "Amount is required")
+      .refine((val) => {
+        const num = Number(val);
+        return !isNaN(num) && num > 0;
+      }, "Amount must be greater than zero"),
+    assetCode: z.string().refine((code) => assetCodes.includes(code), "Unsupported currency/asset"),
+    assetIssuer: z.string().optional(),
+    payerUserId: z.string().min(1, "Payer is required"),
+    splitType: z.enum(["equal", "exact", "percentage", "shares"], {
+      required_error: "Split type is required",
+    }),
+    shares: z
+      .array(
+        z.object({
+          userId: z.string().refine((id) => memberSet.has(id), "Invalid participant in split"),
+          amount: z.string().optional(),
+          percent: z.number().optional(),
+          weight: z.number().optional(),
+        })
+      )
+      .min(1, "Select at least one participant"),
+    memo: z
+      .string()
+      .max(28, "Memo must be 28 bytes or less")
+      .optional(),
+    receiptUrl: z.string().nullable().optional(),
+  });
+};
+
 
 /**
  * Comprehensive Zod schema for expense creation and split validation.
@@ -62,6 +86,7 @@ const ASSET_CODE_PATTERN = /^[A-Za-z0-9]{1,12}$/;
 
 /** Exactly the "plain number" error family the UI copy promises. */
 const PLAIN_NUMBER = "Amount must be a plain number";
+
 const MAX_PRECISION = "Amount must have at most 7 decimal places";
 
 export const expenseFormSchema = z
@@ -267,8 +292,6 @@ export const expenseFormSchema = z
     }
   });
 
-export type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
-
 export interface ExpenseFormAsset {
   code: string;
   issuer: string | null;
@@ -366,10 +389,6 @@ export function createExpenseFormSchema({
     });
   });
 }
-
-// ---------------------------------------------------------------------------
-// Split calculator form (issue #353)
-// ---------------------------------------------------------------------------
 
 /**
  * One participant row in the split calculator. Both inputs are kept as the
@@ -477,3 +496,4 @@ export function describeSplitImbalance(calc: SplitCalculation): string | null {
     calc.balance === "under" ? "left to assign" : "over"
   }. They must total ${unitsToDecimal(total)}.`;
 }
+export type ExpenseFormValues = z.infer<ReturnType<typeof createExpenseFormSchema>>;

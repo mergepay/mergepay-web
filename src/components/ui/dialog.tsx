@@ -35,6 +35,20 @@ export function Dialog({
 
   useDialogFocus({ open, onClose, panelRef: dialogRef, contentRef, dismissible });
 
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && dismissible) {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose, dismissible]);
+
   if (!open) return null;
 
   return (
