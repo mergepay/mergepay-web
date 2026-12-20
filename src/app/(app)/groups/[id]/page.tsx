@@ -181,9 +181,17 @@ export default function GroupDetailPage() {
 
         <ErrorBoundary>
           {groupQuery.isPending ? (
-            <div className="rounded-2xl border-3 border-ink bg-paper p-6 shadow-brutal space-y-3">
-              <div className="h-8 w-1/3 bg-ink/15 rounded-lg animate-pulse" />
-              <div className="h-4 w-2/3 bg-ink/15 rounded-lg animate-pulse" />
+            <div
+              className="rounded-2xl border-3 border-ink bg-paper p-6 shadow-brutal space-y-3"
+              role="status"
+              aria-busy="true"
+              data-testid="group-header-skeleton"
+            >
+              {/* #1035: announced to screen readers; bars are decorative and
+                  sized like the loaded title/description to avoid a shift. */}
+              <span className="sr-only">Loading group…</span>
+              <div aria-hidden="true" className="h-8 w-1/3 bg-ink/15 rounded-lg animate-pulse motion-reduce:animate-none" />
+              <div aria-hidden="true" className="h-4 w-2/3 bg-ink/15 rounded-lg animate-pulse motion-reduce:animate-none" />
             </div>
           ) : (
             <motion.div
