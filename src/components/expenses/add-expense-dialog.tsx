@@ -620,7 +620,7 @@ export function AddExpenseDialog({
             inputMode="decimal"
             autoComplete="off"
             placeholder="0.00"
-            aria-invalid={!!form.formState.errors.amount}
+            aria-invalid={form.formState.errors.amount ? "true" : undefined}
             aria-describedby={form.formState.errors.amount ? "expense-amount-error" : undefined}
             className={form.formState.errors.amount ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
