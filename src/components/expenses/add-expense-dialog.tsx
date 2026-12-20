@@ -602,7 +602,7 @@ export function AddExpenseDialog({
                 if (!isNaN(parsed) && parsed >= 0) {
                   const parts = val.split(".");
                   if (parts.length === 2) {
-                    const normalized = `${parseInt(parts[0], 10)}.${parts[1]}`;
+                    const normalized = `${parts[0] === "" ? "0" : parts[0]}.${parts[1]}`;
                     if (normalized !== val) {
                       form.setValue("amount", normalized, { shouldValidate: true, shouldDirty: true });
                       setAmount(normalized);
