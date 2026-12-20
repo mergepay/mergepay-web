@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useGroup, useExpenses, useBalances, useSettlements } from "@/lib/queries";
 import { useGroupStore } from "@/lib/group-store";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { WalletErrorBoundary } from "@/components/ui/WalletErrorBoundary";
 import { GroupErrorBoundary } from "@/components/groups/GroupErrorBoundary";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -205,7 +206,11 @@ export default function GroupDetailPage() {
         {/* Settling a non-native asset fails on-chain without a trustline,
             so warn here — before the user starts a settle — and let them
             add it without leaving the group */}
-        {!group?.archived && <TrustlineBanner />}
+        {!group?.archived && (
+          <WalletErrorBoundary>
+            <TrustlineBanner />
+          </WalletErrorBoundary>
+        )}
 
         <ErrorBoundary>
           <CurrencyTicker />
@@ -306,22 +311,30 @@ export default function GroupDetailPage() {
             <ErrorBoundary>
               <GroupQRCode inviteUrl={inviteUrl} />
             </ErrorBoundary>
-            <ErrorBoundary>
+            {/* Settle and treasury actions talk to Freighter: a wallet crash
+                there gets the wallet fallback (retry, reload) and leaves the
+                rest of the group page usable (#1014). */}
+            <WalletErrorBoundary
+              onReset={() => {
+                balancesQuery.refetch();
+                settlementsQuery.refetch();
+              }}
+            >
               <BalancesPanel
                 groupId={groupId}
                 currentUserId={currentUserId}
               />
-            </ErrorBoundary>
+            </WalletErrorBoundary>
 
             {group?.treasuryEnabled && (
-              <ErrorBoundary>
+              <WalletErrorBoundary>
                 <LazyTreasuryView
                   groupId={groupId}
                   treasuryEnabled={group.treasuryEnabled}
                   requiredSigners={group.treasuryRequiredSigners}
                   treasuryAccountPublicKey={group.treasuryAccountPublicKey}
                 />
-              </ErrorBoundary>
+              </WalletErrorBoundary>
             )}
 
             <ErrorBoundary>
