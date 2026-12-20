@@ -75,6 +75,10 @@ export function AddExpenseDialog({
   members: GroupMember[];
   currentUserId: string;
 }) {
+  const expenseFormSchema = useMemo(
+    () => createExpenseFormSchema({ memberIds: members.map((m) => m.userId), supportedAssets: SETTLEMENT_ASSETS }),
+    [members]
+  );
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseFormSchema),
     mode: "onChange",
