@@ -494,7 +494,7 @@ export function AddExpenseDialog({
             id="expense-title"
             {...register("title")}
             placeholder="e.g. Dinner at Terra Kulture"
-            aria-invalid={!!form.formState.errors.title}
+            aria-invalid={!!form.formState.errors.title ? "true" : undefined}
             aria-describedby={form.formState.errors.title ? "expense-title-error" : undefined}
             className={form.formState.errors.title ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
@@ -512,7 +512,7 @@ export function AddExpenseDialog({
             maxLength={500}
             rows={3}
             placeholder="Add details about this expense"
-            aria-invalid={!!form.formState.errors.description}
+            aria-invalid={!!form.formState.errors.description ? "true" : undefined}
             aria-describedby={form.formState.errors.description
               ? "expense-description-error"
               : "expense-description-hint"}
@@ -595,32 +595,13 @@ export function AddExpenseDialog({
                 setAmount(e.target.value);
               },
               onBlur: (e) => {
-                const val = e.target.value.trim();
-                if (val === "") return;
-                if (/^\d+\.$/.test(val)) return;
-                const parsed = parseFloat(val);
-                if (!isNaN(parsed) && parsed >= 0) {
-                  const parts = val.split(".");
-                  if (parts.length === 2) {
-                    const normalized = `${parts[0] === "" ? "0" : parts[0]}.${parts[1]}`;
-                    if (normalized !== val) {
-                      form.setValue("amount", normalized, { shouldValidate: true, shouldDirty: true });
-                      setAmount(normalized);
-                    }
-                  } else if (parts.length === 1 && val.startsWith("0") && val.length > 1 && !val.startsWith("0.")) {
-                    const normalized = String(parseInt(val, 10));
-                    if (normalized !== val) {
-                      form.setValue("amount", normalized, { shouldValidate: true, shouldDirty: true });
-                      setAmount(normalized);
-                    }
-                  }
-                }
+                setAmount(e.target.value);
               },
             })}
             inputMode="decimal"
             autoComplete="off"
             placeholder="0.00"
-            aria-invalid={!!form.formState.errors.amount}
+            aria-invalid={!!form.formState.errors.amount ? "true" : undefined}
             aria-describedby={form.formState.errors.amount ? "expense-amount-error" : undefined}
             className={form.formState.errors.amount ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
@@ -647,7 +628,7 @@ export function AddExpenseDialog({
             {...register("memo")}
             placeholder={`${SETTLEMENT_MEMO_PREFIX}dinner-1a2b`}
             aria-describedby="expense-memo-hint"
-            aria-invalid={!!form.formState.errors.memo}
+            aria-invalid={!!form.formState.errors.memo ? "true" : undefined}
             className={form.formState.errors.memo ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
           {form.formState.errors.memo && (
@@ -668,7 +649,7 @@ export function AddExpenseDialog({
           <Select
             id="expense-asset"
             {...register("assetCode")}
-            aria-invalid={!!(form.formState.errors.assetCode || form.formState.errors.assetIssuer)}
+            aria-invalid={!!(form.formState.errors.assetCode || form.formState.errors.assetIssuer) ? "true" : undefined}
             aria-describedby={form.formState.errors.assetCode || form.formState.errors.assetIssuer ? "expense-asset-error" : undefined}
             className={form.formState.errors.assetCode || form.formState.errors.assetIssuer ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           >
