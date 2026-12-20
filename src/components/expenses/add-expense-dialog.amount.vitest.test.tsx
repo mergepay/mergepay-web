@@ -124,7 +124,7 @@ describe("AddExpenseDialog — amount input typing rules (#520)", () => {
   it("accepts a plain decimal amount", () => {
     renderDialog();
     fireEvent.change(amountInput(), { target: { value: "12.5" } });
-    expect(amountInput()).toHaveValue("12.5");
+    expect(amountInput()).toHaveValue(12.5);
   });
 
   it("keeps every way-station on the way to a decimal", () => {
