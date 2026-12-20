@@ -206,6 +206,77 @@ export function insertOptimisticExpense<T>(
   return cache;
 }
 
+function replaceInList(
+  list: Expense[],
+  optimisticId: string,
+  confirmed: Expense
+): Expense[] {
+  const withoutDuplicate = list.filter(
+    (e) => e.id !== confirmed.id || e.id === optimisticId
+  );
+  let replaced = false;
+  const next = withoutDuplicate.map((e) => {
+    if (e.id === optimisticId) {
+      replaced = true;
+      return confirmed;
+    }
+    return e;
+  });
+  return replaced ? next : prependUnique(list, confirmed);
+}
+
+/**
+ * Replace an optimistic expense placeholder in any supported cache shape with
+ * the canonical server `confirmed` expense as soon as creation succeeds.
+ */
+export function reconcileOptimisticExpense<T>(
+  cache: T,
+  optimisticId: string | undefined,
+  confirmed: Expense | undefined
+): T {
+  if (cache === undefined || cache === null || !confirmed) return cache;
+  if (!optimisticId) return insertOptimisticExpense(cache, confirmed);
+
+  if (Array.isArray(cache)) {
+    return replaceInList(
+      cache as unknown as Expense[],
+      optimisticId,
+      confirmed
+    ) as unknown as T;
+  }
+
+  const pages = (cache as ExpensePagesLike).pages;
+  if (Array.isArray(pages)) {
+    let found = false;
+    const nextPages = pages.map((page) => {
+      const list = (page as ExpenseListLike)?.expenses;
+      if (!isExpenseArray(list)) return page;
+      if (list.some((e) => e.id === optimisticId)) {
+        found = true;
+        return {
+          ...(page as object),
+          expenses: replaceInList(list, optimisticId, confirmed),
+        };
+      }
+      return page;
+    });
+    if (found) {
+      return { ...(cache as object), pages: nextPages } as T;
+    }
+    return insertOptimisticExpense(cache, confirmed);
+  }
+
+  const list = (cache as ExpenseListLike).expenses;
+  if (isExpenseArray(list)) {
+    return {
+      ...(cache as object),
+      expenses: replaceInList(list, optimisticId, confirmed),
+    } as T;
+  }
+
+  return cache;
+}
+
 /**
  * Drop every cache entry carrying `expenseId` — used to undo an insert when
  * the mutation fails before the invalidation refetch lands.

@@ -71,7 +71,7 @@ export function Dialog({
               size="sm"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="h-8 w-8 p-0 rounded-lg"
+              className="h-8 w-8 p-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
             >
               <X className="h-4 w-4" />
             </Button>

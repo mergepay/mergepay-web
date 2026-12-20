@@ -12,6 +12,7 @@ import {
   shouldCloseOnEscape,
 } from "@/lib/dialog";
 import { lockBodyScroll, unlockBodyScroll } from "@/lib/scrollLock";
+import { lockBackgroundInert } from "@/lib/inertBackground";
 
 export interface DialogFocusOptions {
   open: boolean;
@@ -115,6 +116,7 @@ export function useDialogFocus({
     // otherwise restore the page's scroll while one overlay is still open, or
     // leave `overflow: hidden` stuck on the body after both have closed.
     const scrollLock = lockBodyScroll();
+    let releaseInert = panelRef.current ? lockBackgroundInert(panelRef.current) : null;
 
     function onKeyDown(e: KeyboardEvent) {
       // Escape inside an open dropdown closes the dropdown, not the dialog:
@@ -157,6 +159,9 @@ export function useDialogFocus({
     // `open`, and with an exit animation its controls may not be in the DOM
     // yet when this effect runs.
     const frame = requestAnimationFrame(() => {
+      if (!releaseInert && panelRef.current) {
+        releaseInert = lockBackgroundInert(panelRef.current);
+      }
       if (selfFocused?.isConnected && document.activeElement === selfFocused) return;
 
       const body = contentFocusable();
@@ -192,6 +197,7 @@ export function useDialogFocus({
       window.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("focusin", containment);
       dialogStack.remove(slotId);
+      releaseInert?.();
       unlockBodyScroll(scrollLock);
       // Only hand focus back if the trigger is still on the page — a route
       // change can unmount it while this dialog was open.
