@@ -75,6 +75,19 @@ export function AddExpenseDialog({
   members: GroupMember[];
   currentUserId: string;
 }) {
+  const form = useForm<ExpenseFormValues>({
+    resolver: zodResolver(expenseFormSchema),
+    mode: "onChange",
+    defaultValues: {
+      title: "",
+      amount: "",
+      assetCode: "XLM",
+      payerUserId: currentUserId,
+      splitType: "equal",
+      shares: members.map((m) => ({ userId: m.userId, weight: 1 })),
+      memo: "",
+    },
+  });
   const create = useCreateExpense(groupId);
   const activeAsset = useAssetStore((s) => s.activeAsset);
   const setActiveAsset = useAssetStore((s) => s.setActiveAsset);
@@ -486,14 +499,13 @@ export function AddExpenseDialog({
             placeholder="e.g. Dinner at Terra Kulture"
             aria-invalid={getError("title") ? true : undefined}
             aria-describedby={getError("title") ? "expense-title-error" : undefined}
-            className={getError("title") ? "border-flamingo" : undefined}
+            className={getError("title") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
           {getError("title") && (
-            <p className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+            <p id="expense-title-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
               {getError("title")}
             </p>
           )}
-          <FieldError id="expense-title-error">{getError("title")}</FieldError>
         </div>
         <div>
           <Label htmlFor="expense-description">Description (optional)</Label>
@@ -509,16 +521,13 @@ export function AddExpenseDialog({
             aria-describedby={getError("description")
               ? "expense-description-error"
               : "expense-description-hint"}
-            className={getError("description") ? "border-flamingo" : undefined}
+            className={getError("description") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
           {getError("description") && (
-            <p className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+            <p id="expense-description-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
               {getError("description")}
             </p>
           )}
-          <FieldError id="expense-description-error">
-            {getError("description")}
-          </FieldError>
           <p id="expense-description-hint" className="mt-1 text-xs text-ink/60">
             Optional details, up to 500 characters.
           </p>
@@ -637,14 +646,13 @@ export function AddExpenseDialog({
             placeholder="0.00"
             aria-invalid={getError("amount") ? true : undefined}
             aria-describedby={getError("amount") ? "expense-amount-error" : undefined}
-            className={getError("amount") ? "border-flamingo" : undefined}
+            className={getError("amount") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
           {getError("amount") && (
-            <p className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+            <p id="expense-amount-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
               {getError("amount")}
             </p>
           )}
-          <FieldError id="expense-amount-error">{getError("amount")}</FieldError>
           {amountNotice && !getError("amount") && (
             <p id="expense-amount-notice" className="mt-1 text-xs text-ink/70 font-body" aria-live="polite">
               {amountNotice}
@@ -666,13 +674,14 @@ export function AddExpenseDialog({
             placeholder={`${SETTLEMENT_MEMO_PREFIX}dinner-1a2b`}
             aria-describedby="expense-memo-hint"
             aria-invalid={getError("memo") ? true : undefined}
-            className={getError("memo") ? "border-flamingo" : undefined}
+            className={getError("memo") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
-          {getError("memo") ? (
-            <p id="expense-memo-hint" className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+          {getError("memo") && (
+            <p id="expense-memo-hint" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
               {getError("memo")}
             </p>
-          ) : (
+          )}
+          {!getError("memo") && (
             <p id="expense-memo-hint" className="mt-1 text-xs text-ink/60">
               Reconciliation tag recorded on-chain. Format: {SETTLEMENT_MEMO_PREFIX} followed by letters,
               numbers, hyphens, or underscores (28 bytes max).
@@ -689,7 +698,7 @@ export function AddExpenseDialog({
             onBlur={() => markTouched("assetCode")}
             aria-invalid={assetError ? true : undefined}
             aria-describedby={assetError ? "expense-asset-error" : undefined}
-            className={assetError ? "border-flamingo" : undefined}
+            className={assetError ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           >
             {SUPPORTED_ASSET_CODES.map((code) => (
               <option key={code} value={code}>
@@ -698,7 +707,7 @@ export function AddExpenseDialog({
             ))}
           </Select>
           {assetError && (
-            <p id="expense-asset-error" className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+            <p id="expense-asset-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
               {assetError}
             </p>
           )}
@@ -718,11 +727,10 @@ export function AddExpenseDialog({
         />
 
         {getError("shares") && (
-          <p className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+          <p id="expense-shares-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
             {getError("shares")}
           </p>
         )}
-        <FieldError id="expense-shares-error" badge="Split">{getError("shares")}</FieldError>
 
         <CurrencyTicker assetCode={asset.code} amount={amount || undefined} />
 
