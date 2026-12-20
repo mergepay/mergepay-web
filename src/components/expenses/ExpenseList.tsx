@@ -39,7 +39,7 @@ export interface ExpenseListProps {
 function DefaultExpenseRow({ expense }: { expense: Expense }) {
   return (
     <Card>
-      <CardContent className="flex items-center justify-between gap-3 p-4">
+      <CardContent className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold text-ink">{expense.title}</p>
           <p className="text-xs text-ink/60">{formatTimestamp(expense.createdAt)}</p>
