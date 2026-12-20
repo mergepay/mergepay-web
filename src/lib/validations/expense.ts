@@ -317,8 +317,11 @@ export interface SplitCalculation {
   totalStroops: bigint | null;
   allocatedStroops: bigint;
   remainingStroops: bigint;
-  percentTotalBp?: number;
+  percentTotalBp?: number | null;
   allocations?: readonly { userId?: string; amount?: string; percent?: string }[];
+  totalAmount?: string;
+  sumAmount?: string;
+  rows?: Array<{ userId: string; amount?: string; basisPoints?: number }>;
 }
 
 export function calculateSplit(
