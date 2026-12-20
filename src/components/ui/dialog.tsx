@@ -40,14 +40,7 @@ export function Dialog({
 
     const dialogNode = dialogRef.current;
     if (dialogNode) {
-      const focusableElements = dialogNode.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (focusableElements.length > 0) {
-        focusableElements[0].focus();
-      } else {
-        dialogNode.focus();
-      }
+      dialogNode.focus();
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
