@@ -61,7 +61,12 @@ export function SkeletonButton({ className, ...props }: { className?: string } &
 
 export function CardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn("bg-cream border-3 border-ink rounded-2xl shadow-brutal p-5 space-y-3", className)}>
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading card"
+      className={cn("bg-cream border-3 border-ink rounded-2xl shadow-brutal p-5 space-y-3", className)}
+    >
       <Skeleton className="h-5 w-1/3" />
       <Skeleton className="h-4 w-2/3" />
       <Skeleton className="h-4 w-1/2" />
