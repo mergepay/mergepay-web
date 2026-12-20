@@ -309,9 +309,11 @@ export function parsePercentBasisPoints(value: string): number | null {
   return Math.round(num * 100);
 }
 
+export type SplitBalance = "balanced" | "under" | "over" | "invalid";
+
 export interface SplitCalculation {
   mode: "equal" | "custom" | "percentage";
-  balance: "balanced" | "under" | "over";
+  balance: SplitBalance;
   totalStroops: bigint;
   allocatedStroops: bigint;
   remainingStroops: bigint;
