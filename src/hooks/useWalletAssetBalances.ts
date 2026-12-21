@@ -17,6 +17,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { getWalletAssets } from "@/lib/stellar";
 import type { TrustlineAsset } from "@/lib/types";
+import { queryRetry, queryRetryDelay } from "@/lib/queryClient";
 
 export const WALLET_ASSET_BALANCES_QUERY_KEY = "wallet-asset-balances";
 
@@ -29,6 +30,8 @@ export function useWalletAssetBalances(publicKey: string | null | undefined) {
     queryFn: () => getWalletAssets(publicKey as string),
     enabled: Boolean(publicKey),
     staleTime: WALLET_ASSET_BALANCES_STALE_TIME_MS,
+    retry: queryRetry,
+    retryDelay: queryRetryDelay,
   });
 
   return {
@@ -36,6 +39,7 @@ export function useWalletAssetBalances(publicKey: string | null | undefined) {
     assets: query.data,
     isLoading: query.isLoading,
     isError: query.isError,
+    error: query.error,
     refetch: query.refetch,
   };
 }

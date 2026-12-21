@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { isAmbiguousSubmissionError } from "./stellar/transactions";
 import { useAuth } from "./auth-store";
 import { telemetryErrorCode, track } from "./telemetry";
+import { queryRetry, queryRetryDelay } from "./queryClient";
 import type {
   BalancesResponse,
   BulkSettleRequest,
@@ -271,6 +272,8 @@ export function useBalances(groupId: string) {
     // (in addition to the invalidation that follows every settlement).
     staleTime: 0,
     enabled: useSessionEnabled() && Boolean(groupId),
+    retry: queryRetry,
+    retryDelay: queryRetryDelay,
   });
 }
 
