@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { useWalletStore } from "@/lib/wallet-store";
 import { useAuth as useAuthStore } from "@/lib/auth-store";
 import { shortKey } from "@/lib/format";
 import {
@@ -78,6 +79,7 @@ export default function LoginPage() {
   // The wallet's own active account, tracked independently of the
   // session, so the screen names the key the user is about to sign with.
   const activeWalletPublicKey = useAuthStore((s) => s.activeWalletPublicKey);
+  const remembered = useWalletStore((s) => s.wasConnected ? s.publicKey : null);
   const walletError = useAuthStore((s) => s.walletError);
   const clearWalletError = useAuthStore((s) => s.clearWalletError);
   const setWalletError = useAuthStore((s) => s.setWalletError);
@@ -269,6 +271,11 @@ export default function LoginPage() {
               </Button>
             )}
 
+            {restoring && remembered && remembered === activeWalletPublicKey && (
+              <p className="mt-3 text-center text-xs text-ink/60">
+                Checking last wallet <span className="font-mono">{shortKey(remembered)}</span>
+              </p>
+            )}
             {!restoring && activeWalletPublicKey && (
               <p className="mt-3 text-center text-xs text-ink/60" data-testid="login-wallet">
                 Freighter is on{" "}

@@ -13,12 +13,13 @@ import {
   requestAccess,
   getAddress,
   getNetworkDetails,
-  getNetwork,
   signTransaction,
 } from "@stellar/freighter-api";
 import { api } from "./api";
 import { Asset, Operation, TransactionBuilder, Account } from "@stellar/stellar-sdk";
 import { useAuth } from "./auth-store";
+import { tabStorage } from "./browser-storage";
+import { useWalletStore } from "./wallet-store";
 import { clearClientSession } from "./sessionMonitor";
 import { telemetryErrorCode, track, type WalletLoginStage } from "./telemetry";
 import { z } from "zod";
@@ -459,7 +460,7 @@ export async function connectWallet(): Promise<string> {
   const available = await isFreighterAvailable();
   if (!available) {
     if (typeof window !== "undefined") {
-      sessionStorage.removeItem(WALLET_CONNECTED_SESSION_KEY);
+      tabStorage.removeItem(WALLET_CONNECTED_SESSION_KEY);
     }
     const err = new WalletNotInstalledError();
     useAuth.getState().setWalletError({
@@ -503,8 +504,8 @@ export async function connectWallet(): Promise<string> {
     }
     if (pk) {
       if (typeof window !== "undefined") {
-        sessionStorage.setItem(WALLET_CONNECTED_SESSION_KEY, "true");
-        sessionStorage.setItem(WALLET_ADDRESS_SESSION_KEY, pk);
+        tabStorage.setItem(WALLET_CONNECTED_SESSION_KEY, "true");
+        tabStorage.setItem(WALLET_ADDRESS_SESSION_KEY, pk);
       }
       useAuth.getState().clearWalletError();
       return pk;
@@ -519,7 +520,7 @@ export async function connectWallet(): Promise<string> {
     if (typeof window !== "undefined") {
       // Only clear session storage for actual connection loss, not user rejection
       if (e instanceof WalletError && e.code !== "user_rejected") {
-        sessionStorage.removeItem(WALLET_CONNECTED_SESSION_KEY);
+        tabStorage.removeItem(WALLET_CONNECTED_SESSION_KEY);
       }
     }
     const finalErr =
@@ -557,7 +558,7 @@ export async function autoReconnectWallet(): Promise<
   if (typeof window === "undefined") {
     return { success: false, reason: "wallet_unavailable", message: "Wallet not available in this environment" };
   }
-  const isPreviouslyConnected = sessionStorage.getItem(WALLET_CONNECTED_SESSION_KEY) === "true";
+  const isPreviouslyConnected = tabStorage.getItem(WALLET_CONNECTED_SESSION_KEY) === "true";
   if (!isPreviouslyConnected) {
     return { success: false, reason: "not_previously_connected", message: "No previous wallet connection found" };
   }
@@ -584,7 +585,7 @@ export async function autoReconnectWallet(): Promise<
       );
       if (!available) {
         // Not installed is never transient — stop retrying immediately.
-        sessionStorage.removeItem(WALLET_CONNECTED_SESSION_KEY);
+        tabStorage.removeItem(WALLET_CONNECTED_SESSION_KEY);
         return { success: false, reason: "wallet_unavailable", message: "Freighter extension not found. Please install it and refresh." };
       }
       const address = await withTimeout(
@@ -593,7 +594,7 @@ export async function autoReconnectWallet(): Promise<
         "Freighter address read timed out."
       );
       if (address) {
-        sessionStorage.setItem(WALLET_ADDRESS_SESSION_KEY, address);
+        tabStorage.setItem(WALLET_ADDRESS_SESSION_KEY, address);
         return { success: true, publicKey: address };
       }
       // Wallet is available but no account shared - could be locked or user hasn't connected
@@ -606,14 +607,14 @@ export async function autoReconnectWallet(): Promise<
       }
       // Retry transient failures; bail on everything else after the last attempt.
       if (!transientCodes.includes(code) || attempt >= maxRetries) {
-        sessionStorage.removeItem(WALLET_CONNECTED_SESSION_KEY);
+        tabStorage.removeItem(WALLET_CONNECTED_SESSION_KEY);
         return { success: false, reason: "error", message: walletMessage(code) };
       }
     }
   }
 
   // Should be unreachable, but keep the type checker happy.
-  sessionStorage.removeItem(WALLET_CONNECTED_SESSION_KEY);
+  tabStorage.removeItem(WALLET_CONNECTED_SESSION_KEY);
   return { success: false, reason: "error", message: walletMessage("unknown") };
 }
 
@@ -621,7 +622,7 @@ export async function autoReconnectWallet(): Promise<
  * Read the wallet's current account and network **without prompting**.
  *
  * `getAddress` resolves to an empty address when the app has not been
- * granted access, and `getNetwork` reports the network the extension is
+ * granted access, and `getNetworkDetails` reports the network the extension is
  * configured for. Neither opens a Freighter popup, so this is safe to
  * call on render to decide whether an action should be offered at all.
  */
@@ -630,39 +631,14 @@ export async function probeWallet(): Promise<WalletProbe> {
     return { status: "unavailable", publicKey: null, networkPassphrase: null };
   }
 
-  const [addressResult, networkResult] = await Promise.all([
-    getAddress().catch(() => null),
-    getNetwork().catch(() => null),
-  ]);
-
-  const publicKey =
-    typeof addressResult === "string"
-      ? addressResult || null
-      : isObject(addressResult) && typeof addressResult.address === "string"
-      ? addressResult.address || null
-      : null;
-
-  const hasNetworkError = isObject(networkResult)
-    ? extractError(networkResult) !== undefined
-    : true;
-  const networkPassphrase =
-    !hasNetworkError &&
-    isObject(networkResult) &&
-    typeof networkResult.networkPassphrase === "string"
-      ? networkResult.networkPassphrase
-      : null;
-  const networkName =
-    !hasNetworkError && isObject(networkResult) && typeof networkResult.network === "string"
-      ? networkResult.network
-      : null;
-
-  // An address error means "no account shared", not "no wallet" — the
-  // extension answered. Readiness turns that into a connect prompt.
+  // getNetwork returns a label only. Use the same network details as
+  // SEP-10 login so we can compare the actual passphrase.
+  const [publicKey, network] = await Promise.all([getGrantedAddress(), getWalletNetwork()]);
   return {
     status: "resolved",
-    publicKey: isObject(addressResult) && extractError(addressResult) ? null : publicKey,
-    networkPassphrase,
-    networkName,
+    publicKey,
+    networkPassphrase: network?.networkPassphrase ?? null,
+    networkName: network?.network ?? null,
   };
 }
 
@@ -907,6 +883,7 @@ export async function loginWithWallet(): Promise<User> {
 
     useAuth.getState().clearWalletError();
     useAuth.getState().setSession(token, user);
+    useWalletStore.getState().setConnected(true, user.stellarPublicKey);
     track("wallet_connect_succeeded", { durationMs: Date.now() - startedAt });
     return user;
   } catch (err) {
