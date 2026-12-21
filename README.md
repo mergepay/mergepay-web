@@ -49,3 +49,10 @@ To run the end-to-end test suite using Playwright:
    ```bash
    npm run test:e2e
    ```
+3. Run one spec, e.g. the core landing → wallet → group flow:
+   ```bash
+   npx playwright test e2e/core-flow-landing-to-group.spec.ts
+   ```
+   The specs mock Freighter and the API (`e2e/fixtures/mergepay.ts`), so no
+   extension or live network is needed. To match CI, build first and run
+   with `CI=1` so Playwright serves the production build (`npm run start`).
