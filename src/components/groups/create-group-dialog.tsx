@@ -79,6 +79,7 @@ export function CreateGroupDialog({
       onClose={onClose}
       title="New group"
       description="Name a new circle. You can invite members once it exists."
+      aria-label="New group Dialog"
     >
       <form onSubmit={submit} noValidate className="space-y-4">
         <div>
