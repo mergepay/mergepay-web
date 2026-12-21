@@ -324,6 +324,12 @@ export interface SplitCalculation {
   rows?: Array<{ userId: string; amount?: string; basisPoints?: number }>;
 }
 
+export interface SplitCalculationRow {
+  userId: string;
+  amount?: string;
+  basisPoints?: number;
+}
+
 export function calculateSplit(
   mode: "equal" | "custom" | "percentage",
   totalAmountStr: string,
