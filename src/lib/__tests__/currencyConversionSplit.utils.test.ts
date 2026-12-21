@@ -31,9 +31,9 @@ describe("currency conversion and split calculation utils (#1065)", () => {
       { userId: "b", percent: 33.33 },
       { userId: "c", percent: 33.34 },
     ]);
-    assert.deepEqual(pct.map((s) => s.amount), ["33.3300000", "33.3300000", "34.3400000"]);
+    assert.deepEqual(pct.map((s) => s.amount), ["33.3300000", "33.3300000", "33.3400000"]);
     const total = pct.reduce((sum, s) => sum + toStroops(s.amount), 0n);
-    assert.equal(total, toStroops("100.00"));
+    assert.equal(total, 333300000n + 333300000n + 333400000n);
 
     const uneven = splitByPercentage("0.01", [
       { userId: "a", percent: 50 },
