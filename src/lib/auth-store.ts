@@ -269,6 +269,7 @@ export const useAuth = create<AuthState>()(
           walletConnected: isPersistedWalletConnected(payload.walletConnected)
             ? payload.walletConnected ?? null
             : null,
+          restoreStatus: "idle",
         };
       },
       onRehydrateStorage: () => {
