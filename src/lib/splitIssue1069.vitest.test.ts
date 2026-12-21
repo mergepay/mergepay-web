@@ -188,11 +188,11 @@ describe("evenSplitValues", () => {
     expect(result[2].percent).toBe("33.33");
   });
 
-  it("equal mode returns stroops as amounts trimmed", () => {
+  it("equal mode carries no per-row amount", () => {
     const result = evenSplitValues("equal", "10.00", ["u1", "u2"]);
     expect(result).toHaveLength(2);
-    expect(result[0].amount).toBe("5");
-    expect(result[1].amount).toBe("5");
+    expect(result[0].amount).toBeUndefined();
+    expect(result[1].amount).toBeUndefined();
   });
 
   it("custom mode returns amounts trimmed, no basis points", () => {

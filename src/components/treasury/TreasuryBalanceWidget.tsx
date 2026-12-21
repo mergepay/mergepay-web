@@ -133,7 +133,10 @@ export function TreasuryBalanceWidget({ className }: { className?: string }) {
         )}
 
         {isLoading && (
-          <ListSkeleton rows={2} variant="balance" />
+          <>
+            <p className="sr-only" role="status">Loading wallet balances…</p>
+            <ListSkeleton rows={2} variant="balance" />
+          </>
         )}
 
         {isError && !isLoading && (
