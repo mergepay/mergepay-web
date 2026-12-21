@@ -54,6 +54,7 @@ import {
   applyOptimisticSettlement,
   buildOptimisticExpense,
   buildPendingInvite,
+  calculateOptimisticBalances,
   findExpenseInCaches,
   insertOptimisticExpense,
   patchOptimisticShareStatus,
@@ -62,6 +63,8 @@ import {
   replacePendingInvite,
   reverseOptimisticExpenseBalances,
 } from "./optimistic";
+
+export { calculateOptimisticBalances };
 
 export const qk = {
   me: ["me"] as const,
@@ -808,52 +811,6 @@ export function useCreateInvite(groupId: string) {
       );
     },
   });
-}
-
-/**
- * Calculate optimistic group member balances based on an expense split.
- */
-export function calculateOptimisticBalances(
-  oldBalances: BalancesResponse,
-  data: CreateExpenseRequest,
-  payerUserId: string
-): BalancesResponse {
-  const totalAmount = parseFloat(data.amount) || 0;
-  const sharesMap = new Map<string, number>();
-  const shares = data.shares || [];
-
-  if (data.splitType === "equal" && shares.length > 0) {
-    const equalShare = totalAmount / shares.length;
-    for (const s of shares) {
-      sharesMap.set(s.userId, equalShare);
-    }
-  } else if (data.splitType === "custom") {
-    for (const s of shares) {
-      sharesMap.set(s.userId, parseFloat(s.amount || "0") || 0);
-    }
-  } else if (data.splitType === "percentage") {
-    for (const s of shares) {
-      sharesMap.set(s.userId, (totalAmount * (s.percent || 0)) / 100);
-    }
-  }
-
-  const updatedBalances = oldBalances.balances.map((b) => {
-    const participantShare = sharesMap.get(b.userId) ?? 0;
-    const paidAmount = b.userId === payerUserId ? totalAmount : 0;
-    const netDelta = paidAmount - participantShare;
-    const currentNet = parseFloat(b.net) || 0;
-    const newNet = currentNet + netDelta;
-
-    return {
-      ...b,
-      net: String(Math.round(newNet * 10000000) / 10000000),
-    };
-  });
-
-  return {
-    ...oldBalances,
-    balances: updatedBalances,
-  };
 }
 
 /**

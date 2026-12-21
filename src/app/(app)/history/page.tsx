@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { HistoryTable } from "@/components/history/HistoryTable";
 import { Tabs } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ExpenseListSkeleton } from "@/components/expenses/ExpenseListSkeleton";
+import { TransactionHistorySkeleton } from "@/components/ui/skeleton";
 import { useInfiniteHistory, accumulateHistoryPages } from "@/lib/queries";
 import {
   toHistoryRow,
@@ -249,7 +249,7 @@ export default function HistoryPage() {
       )}
 
       {isPending ? (
-        <ExpenseListSkeleton count={5} />
+        <TransactionHistorySkeleton rows={5} />
       ) : isError ? (
         <EmptyState
           icon={<HistoryIcon className="h-7 w-7 text-red-500" />}
