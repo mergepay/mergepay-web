@@ -339,8 +339,7 @@ export interface SplitCalculation {
   /** Indices whose input could not be parsed. */
   invalidRows: number[];
   balance: SplitBalance;
-  /** Total amount or count for sharing */
-  totalStroopsOrAmount?: bigint | null;
+
 }
 
 const PLAIN_AMOUNT = /^\d+(?:\.\d{1,7})?$/;
