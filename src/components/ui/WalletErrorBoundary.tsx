@@ -50,14 +50,22 @@ export function WalletErrorFallback({ error, onRetry, className = "" }: WalletEr
           </div>
         )}
 
-        {onRetry && (
-          <div className="flex justify-end pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          <a
+            href="https://www.freighter.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center rounded-lg border-2 border-ink bg-white px-3 py-1.5 text-xs font-bold text-ink shadow-brutal-sm hover:bg-cream"
+          >
+            Install / Unlock Freighter
+          </a>
+          {onRetry && (
             <Button onClick={onRetry} variant="primary" size="sm">
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
               Reconnect Wallet
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </CardContent>
     </Card>
   );
