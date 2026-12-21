@@ -91,10 +91,12 @@ export function AddExpenseDialog({
       title: "",
       amount: "",
       assetCode: "XLM",
+      assetIssuer: undefined,
       payerUserId: currentUserId,
       splitType: "equal",
       shares: members.map((m) => ({ userId: m.userId, weight: 1 })),
       memo: "",
+      receiptUrl: null,
     },
   });
   const create = useCreateExpense(groupId);
@@ -593,10 +595,14 @@ export function AddExpenseDialog({
             id="expense-amount"
             {...register("amount", {
               onChange: (e) => {
-                setAmount(e.target.value);
+                const formatted = formatAmountInput(e.target.value, amountDecimalPlaces);
+                setAmount(formatted);
+                form.setValue("amount", formatted, { shouldValidate: true, shouldDirty: true });
               },
               onBlur: (e) => {
-                setAmount(e.target.value);
+                const formatted = formatAmountInput(e.target.value, amountDecimalPlaces);
+                setAmount(formatted);
+                form.setValue("amount", formatted, { shouldValidate: true, shouldDirty: true });
               },
             })}
             inputMode="decimal"
