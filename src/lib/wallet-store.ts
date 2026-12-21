@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { useAuth } from "./auth-store";
 
 /**
  * Live Freighter wallet connectivity, as seen by the connection monitor
@@ -22,7 +23,10 @@ interface WalletConnectionState {
 
 export const useWalletStore = create<WalletConnectionState>()((set) => ({
   isConnected: null,
-  setConnected: (isConnected) => set({ isConnected }),
+  setConnected: (isConnected) => {
+    set({ isConnected });
+    useAuth.getState().setWalletConnected(isConnected);
+  },
 }));
 
 /**

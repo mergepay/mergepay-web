@@ -303,6 +303,12 @@ describe("expenseFormSchema — participants", () => {
     );
   });
 
+  it("rejects an empty participant list", () => {
+    const result = parse({ shares: [] });
+    expect(result.success).toBe(false);
+    expect(firstMessage(result)).toBe("Select at least one participant");
+  });
+
   it("requires a non-empty user id for every participant", () => {
     expect(firstMessage(parse({ shares: [{ userId: "  " }] }))).toBe(
       "Participant is required"
@@ -420,6 +426,16 @@ describe("expenseFormSchema — percentage split", () => {
         { userId: "user-c", percent: 0 },
       ]).success
     ).toBe(false);
+  });
+
+  it("rejects a negative split proportion", () => {
+    const result = percent([
+      { userId: "user-a", percent: -10 },
+      { userId: "user-b", percent: 60 },
+      { userId: "user-c", percent: 50 },
+    ]);
+    expect(result.success).toBe(false);
+    expect(firstMessage(result)).toMatch(/0% and 100%|negative|greater than/i);
   });
 
   it("rejects more than 2 decimal places", () => {

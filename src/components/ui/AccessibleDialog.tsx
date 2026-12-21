@@ -119,7 +119,7 @@ export function AccessibleDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
-      aria-label={title}
+      aria-label={title ? undefined : "Dialog"}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         // Always swallow the native default: otherwise the browser also fires

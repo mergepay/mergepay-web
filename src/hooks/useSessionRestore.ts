@@ -30,12 +30,13 @@ function tokenPublicKey(): string | null {
  * would pop the wallet unasked and re-fire on every failure.
  */
 function applyRestoreAction(action: SessionRestoreAction): void {
-  const { setRestoreStatus, forgetWallet } = useAuth.getState();
+  const { setRestoreStatus, forgetWallet, setSessionExpired } = useAuth.getState();
   const wallet = useWalletStore.getState();
 
   switch (action) {
     case "none":
       // Nothing was persisted (or the payload was unusable): logged out.
+      wallet.setConnected(null);
       setRestoreStatus("settled");
       return;
 
@@ -56,12 +57,14 @@ function applyRestoreAction(action: SessionRestoreAction): void {
       toast.info("Session expired. Please sign in again.");
       forgetWallet();
       wallet.setConnected(false);
+      setSessionExpired(true);
       return;
 
     case "account_changed":
       toast.error("Freighter account switched. Please sign in again.");
       forgetWallet();
       wallet.setConnected(false);
+      setSessionExpired(true);
       return;
 
     case "wait":
@@ -73,6 +76,7 @@ function applyRestoreAction(action: SessionRestoreAction): void {
       // "wait" is only reachable for a caller that passes a pending snapshot.
       toast.error("Freighter wallet is disconnected or locked.");
       wallet.setConnected(false);
+      setSessionExpired(true);
       setRestoreStatus("settled");
       return;
   }
