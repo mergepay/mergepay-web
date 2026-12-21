@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateSplit, toStroops } from "../split";
+import { calculateSplit, toStroops } from "./split";
 
 describe("shared balance calculation utilities (#1008)", () => {
   it("conserves exact stroop sum across uneven multi-member equal splits", () => {

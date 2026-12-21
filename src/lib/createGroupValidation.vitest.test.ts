@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGroupFormSchema } from "../validators";
+import { createGroupFormSchema } from "./validators";
 
 describe("createGroupFormSchema (#1006)", () => {
   it("trims whitespace and accepts valid unicode group names", () => {
