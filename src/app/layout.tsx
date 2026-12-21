@@ -6,6 +6,7 @@ import { OfflineBanner } from "@/components/ui/offline-banner";
 import { NetworkStatusBanner } from "@/components/NetworkStatusBanner";
 import { NetworkStatusComponent } from "@/components/network-status";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { WalletErrorBoundary } from "@/components/wallet/WalletErrorBoundary";
 
 
 const display = Archivo_Black({
@@ -66,7 +67,9 @@ export default function RootLayout({
               the sign-in and landing pages uncovered. This catches a crash in
               any of them before it reaches `global-error.tsx` and takes the
               whole document with it. */}
-          <ErrorBoundary dashboardHref="/">{children}</ErrorBoundary>
+          <WalletErrorBoundary subject="wallet connection">
+            <ErrorBoundary dashboardHref="/">{children}</ErrorBoundary>
+          </WalletErrorBoundary>
         </Providers>
       </body>
 

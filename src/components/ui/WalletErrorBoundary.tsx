@@ -4,6 +4,7 @@ import React, { Component, type ErrorInfo, type ReactNode } from "react";
 import { RefreshCw, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { logRenderError } from "@/lib/errorHandler";
 
 export interface WalletErrorFallbackProps {
   error: Error | null;
@@ -46,7 +47,9 @@ export function WalletErrorFallback({ error, onRetry, className = "" }: WalletEr
 
         {error && (
           <div className="rounded-lg border-2 border-ink bg-white p-2.5 font-mono text-xs text-ink/90">
-            {error.message}
+            {process.env.NODE_ENV === "production"
+              ? "Details were logged for support."
+              : error.message}
           </div>
         )}
 
@@ -85,7 +88,8 @@ export class WalletErrorBoundary extends Component<WalletErrorBoundaryProps, Wal
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error("WalletErrorBoundary caught an error:", error, errorInfo);
+    // Structured helper: silent in production, never dumps raw stacks (#1029).
+    logRenderError(error, { componentStack: errorInfo.componentStack });
   }
 
   private handleReset = () => {
