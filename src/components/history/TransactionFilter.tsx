@@ -41,28 +41,6 @@ export function TransactionFilter({
   const assets: AssetFilter[] = ["ALL", "XLM", "USDC"];
   const statuses: StatusFilter[] = ["ALL", "PENDING", "SETTLED"];
 
-  React.useEffect(() => {
-    const stored = getStoredGroupPreferences();
-    if (stored.historyFilters && typeof stored.historyFilters === "object") {
-      const hf = stored.historyFilters as Record<string, unknown>;
-      if (typeof hf.selectedAsset === "string" && onAssetChange) {
-        onAssetChange(hf.selectedAsset as AssetFilter);
-      }
-      if (typeof hf.selectedStatus === "string" && onStatusChange) {
-        onStatusChange(hf.selectedStatus as StatusFilter);
-      }
-      if (typeof hf.searchQuery === "string" && onSearchChange) {
-        onSearchChange(hf.searchQuery);
-      }
-      if (typeof hf.startDate === "string" && onStartDateChange) {
-        onStartDateChange(hf.startDate);
-      }
-      if (typeof hf.endDate === "string" && onEndDateChange) {
-        onEndDateChange(hf.endDate);
-      }
-    }
-  }, []);
-
   const updateHistoryStorage = (partial: Record<string, unknown>) => {
     const current = getStoredGroupPreferences();
     const historyFilters = {
@@ -202,6 +180,7 @@ export function TransactionFilter({
                 updateHistoryStorage({ startDate: e.target.value });
               }}
               aria-label="Start date"
+              max={endDate || undefined}
               className="rounded-lg border-2 border-ink bg-cream px-2 py-1 font-mono text-xs text-ink outline-none focus:ring-2 focus:ring-grape"
             />
           </div>
@@ -216,6 +195,7 @@ export function TransactionFilter({
                 updateHistoryStorage({ endDate: e.target.value });
               }}
               aria-label="End date"
+              min={startDate || undefined}
               className="rounded-lg border-2 border-ink bg-cream px-2 py-1 font-mono text-xs text-ink outline-none focus:ring-2 focus:ring-grape"
             />
           </div>
@@ -230,6 +210,11 @@ export function TransactionFilter({
             >
               Clear dates
             </button>
+          )}
+          {startDate && endDate && startDate > endDate && (
+            <p role="alert" className="text-[11px] font-bold text-flamingo">
+              Start date must be on or before the end date.
+            </p>
           )}
         </div>
       </div>
