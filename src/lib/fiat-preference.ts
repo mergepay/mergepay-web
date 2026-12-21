@@ -9,7 +9,7 @@
  */
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { SupportedFiatCurrency } from "@/lib/currency";
 
 interface FiatPreferenceState {
@@ -17,6 +17,35 @@ interface FiatPreferenceState {
   preferredCurrency: SupportedFiatCurrency;
   /** Set the preferred currency. */
   setPreferredCurrency: (currency: SupportedFiatCurrency) => void;
+}
+
+function safeStorage() {
+  if (typeof window === "undefined") {
+    return {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    };
+  }
+  return {
+    getItem: (name: string) => {
+      try {
+        return window.localStorage.getItem(name);
+      } catch {
+        return null;
+      }
+    },
+    setItem: (name: string, value: string) => {
+      try {
+        window.localStorage.setItem(name, value);
+      } catch {}
+    },
+    removeItem: (name: string) => {
+      try {
+        window.localStorage.removeItem(name);
+      } catch {}
+    },
+  };
 }
 
 export const useFiatPreference = create<FiatPreferenceState>()(
@@ -28,6 +57,8 @@ export const useFiatPreference = create<FiatPreferenceState>()(
     {
       name: "mergepay:fiat-preference",
       version: 1,
+      storage: createJSONStorage(() => safeStorage()),
+      partialize: (state) => ({ preferredCurrency: state.preferredCurrency }),
     }
   )
 );

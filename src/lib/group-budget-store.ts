@@ -14,7 +14,7 @@
  */
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { SupportedFiatCurrency } from "./currency";
 import type { BudgetThreshold } from "./budgets";
 
@@ -37,6 +37,35 @@ interface GroupBudgetState {
   clearBudget: (groupId: string) => void;
   /** Remember that a threshold was announced for this group. */
   markWarned: (groupId: string, threshold: BudgetThreshold) => void;
+}
+
+function safeStorage() {
+  if (typeof window === "undefined") {
+    return {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    };
+  }
+  return {
+    getItem: (name: string) => {
+      try {
+        return window.localStorage.getItem(name);
+      } catch {
+        return null;
+      }
+    },
+    setItem: (name: string, value: string) => {
+      try {
+        window.localStorage.setItem(name, value);
+      } catch {}
+    },
+    removeItem: (name: string) => {
+      try {
+        window.localStorage.removeItem(name);
+      } catch {}
+    },
+  };
 }
 
 export const useGroupBudgetStore = create<GroupBudgetState>()(
@@ -80,6 +109,8 @@ export const useGroupBudgetStore = create<GroupBudgetState>()(
     {
       name: "mergepay:group-budgets",
       version: 1,
+      storage: createJSONStorage(() => safeStorage()),
+      partialize: (state) => ({ budgets: state.budgets }),
     }
   )
 );
