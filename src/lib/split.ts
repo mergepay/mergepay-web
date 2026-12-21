@@ -492,7 +492,7 @@ export function evenSplitValues(
   const shares = allocateEqualRemainder(total, userIds.length);
   return userIds.map((userId, i) => ({
     userId,
-    amount: mode === "custom" ? trimAmount(fromStroops(shares[i])) : undefined,
+    amount: trimAmount(fromStroops(shares[i])),
   }));
 }
 
