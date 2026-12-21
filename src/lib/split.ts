@@ -339,6 +339,7 @@ export interface SplitCalculation {
   /** Indices whose input could not be parsed. */
   invalidRows: number[];
   balance: SplitBalance;
+
 }
 
 const PLAIN_AMOUNT = /^\d+(?:\.\d{1,7})?$/;
