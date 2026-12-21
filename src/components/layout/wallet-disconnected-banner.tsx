@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { WalletError } from "@/lib/stellar";
+import { showWalletErrorToast } from "@/lib/walletToasts";
 import { toast } from "sonner";
 import { Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,6 @@ import { useWalletStore } from "@/lib/wallet-store";
  */
 export function WalletDisconnectedBanner() {
   const { token, login } = useAuth();
-  const queryClient = useQueryClient();
   const [reconnecting, setReconnecting] = useState(false);
 
   useWalletConnectionMonitor(Boolean(token));
@@ -36,15 +36,13 @@ export function WalletDisconnectedBanner() {
       // The full SEP-10 login sequence (challenge → sign → verify), the
       // same flow used for the initial sign-in.
       await login();
-      useWalletStore.getState().setConnected(true);
-      // login() invalidates every query; this makes the refresh explicit
-      // so banner dismissal and fresh data always arrive together.
-      await queryClient.invalidateQueries();
       toast.success("Wallet reconnected");
-    } catch {
-      // login() already surfaces the reason (wallet rejected, not
-      // installed, network) via its own error toast — stay silent here
-      // so the failure is never shown twice.
+    } catch (error) {
+      if (error instanceof WalletError) {
+        showWalletErrorToast(error.code, error.message);
+      } else {
+        toast.error("Could not reconnect to Freighter. Please try again.");
+      }
     } finally {
       setReconnecting(false);
     }
@@ -57,7 +55,7 @@ export function WalletDisconnectedBanner() {
     >
       <p className="flex items-center gap-2 text-sm font-bold">
         <Wallet className="h-4 w-4 shrink-0" />
-        Wallet disconnected. Please reconnect.
+        Couldn’t confirm your wallet. Check Freighter and reconnect.
       </p>
       <Button size="sm" onClick={reconnect} loading={reconnecting}>
         Reconnect
