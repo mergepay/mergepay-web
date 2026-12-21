@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatStellarBalanceWithFallback } from "../format";
+import { formatStellarBalanceWithFallback } from "./format";
 
 describe("formatStellarBalanceWithFallback (#1012)", () => {
   it("formats valid XLM and USDC balances", () => {

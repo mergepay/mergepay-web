@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseDecimalUnits, splitEqualUnits, AMOUNT_DECIMAL_PLACES } from "../expenseValidation";
-import { toStroops } from "../split";
+import { parseDecimalUnits, splitEqualUnits, AMOUNT_DECIMAL_PLACES } from "./expenseValidation";
+import { toStroops } from "./split";
 
 describe("core expense calculation edge cases (#1045)", () => {
   it("distributes uneven stroop remainders deterministically so sum equals total", () => {
