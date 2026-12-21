@@ -305,3 +305,38 @@ export function fieldErrorsFrom(
   }
   return errors;
 }
+
+// ---------------------------------------------------------------------------
+// Invite creation (#1034)
+// ---------------------------------------------------------------------------
+
+/** Longest invite lifetime the form offers: one year. */
+export const MAX_INVITE_HOURS = 24 * 365;
+/** Largest finite use count; blank means unlimited. */
+export const MAX_INVITE_USES = 1000;
+
+/**
+ * An optional whole-number field typed as text: blank means "not set";
+ * anything else must be a whole number from 1 to `max`. Parsed from the
+ * string so "1.5", "1e3", "-2" or "abc" never reach `Number()` and the API.
+ */
+function optionalWholeNumber(label: string, max: number) {
+  return z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^\d+$/.test(v), `${label} must be a whole number`)
+    .refine((v) => v === "" || !/^\d+$/.test(v) || Number(v) >= 1, `${label} must be at least 1`)
+    .refine(
+      (v) => v === "" || !/^\d+$/.test(v) || Number(v) <= max,
+      `${label} cannot exceed ${max}`
+    )
+    .transform((v) => (v === "" ? undefined : Number(v)));
+}
+
+/** Invite dialog form → `CreateInviteRequest` (`src/lib/types.ts`). */
+export const createInviteFormSchema = z.object({
+  maxUses: optionalWholeNumber("Max uses", MAX_INVITE_USES),
+  expiresInHours: optionalWholeNumber("Expiry", MAX_INVITE_HOURS),
+});
+
+export type CreateInviteFormInput = z.input<typeof createInviteFormSchema>;
