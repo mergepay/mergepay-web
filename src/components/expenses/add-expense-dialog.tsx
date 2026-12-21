@@ -86,6 +86,7 @@ export function AddExpenseDialog({
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(formSchema),
     mode: "onChange",
+    reValidateMode: "onChange",
     defaultValues: {
       title: "",
       amount: "",
