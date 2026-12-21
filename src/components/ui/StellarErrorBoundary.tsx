@@ -4,6 +4,7 @@ import React, { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, RefreshCw, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { logRenderError } from "@/lib/errorHandler";
 
 interface StellarErrorBoundaryProps {
   children: ReactNode;
@@ -41,7 +42,11 @@ export class StellarErrorBoundary extends Component<
     return { hasError: true, error };
   }
 
-  public componentDidCatch(_error: Error, _errorInfo: ErrorInfo) {}
+  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    // Structured and production-silent: never logs raw stacks or wallet data
+    // to the browser console in a production build (#1029).
+    logRenderError(error, { componentStack: errorInfo.componentStack });
+  }
 
   private handleReset = () => {
     this.props.onReset?.();
@@ -75,7 +80,9 @@ export class StellarErrorBoundary extends Component<
             >
               <span className="inline-flex items-center gap-2 font-bold">
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                {this.state.error.message || "Unexpected error"}
+                {process.env.NODE_ENV === "production"
+                  ? "Details were logged for support."
+                  : this.state.error.message || "Unexpected error"}
               </span>
             </div>
             <div className="flex justify-end">
