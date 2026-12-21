@@ -36,7 +36,12 @@ import { GroupInviteModal } from "@/components/groups/GroupInviteModal";
 import { ExpenseListFilters, type ExpenseFilterState } from "@/components/expenses/expense-list-filters";
 import { filterExpenses } from "@/lib/expenseFilters";
 import { sortExpenses } from "@/lib/group-filter-store";
-import { ListSkeleton, GroupHeaderSkeleton, SkeletonBoundary } from "@/components/ui/skeleton";
+import {
+  BalanceSummarySkeleton,
+  GroupHeaderSkeleton,
+  ListSkeleton,
+  SkeletonBoundary,
+} from "@/components/ui/skeleton";
 import type { Expense, GroupMember } from "@/lib/types";
 import { useAuth } from "@/lib/auth-store";
 import { scannedInvitePath } from "@/lib/inviteLink";
@@ -181,9 +186,13 @@ export default function GroupDetailPage() {
 
         <ErrorBoundary>
           {groupQuery.isPending ? (
-            <div className="rounded-2xl border-3 border-ink bg-paper p-6 shadow-brutal space-y-3">
-              <div className="h-8 w-1/3 bg-ink/15 rounded-lg animate-pulse" />
-              <div className="h-4 w-2/3 bg-ink/15 rounded-lg animate-pulse" />
+            <div
+              role="status"
+              aria-busy="true"
+              data-testid="group-header-skeleton"
+            >
+              <span className="sr-only">Loading group…</span>
+              <GroupHeaderSkeleton />
             </div>
           ) : (
             <motion.div
@@ -214,7 +223,7 @@ export default function GroupDetailPage() {
         <ErrorBoundary>
           <SkeletonBoundary
             isPending={groupQuery.isPending}
-            skeleton={<ListSkeleton rows={2} variant="balance" />}
+            skeleton={<BalanceSummarySkeleton />}
           >
             <GroupBudgetTracker
               groupId={groupId}

@@ -118,6 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
+              aria-current={active ? "page" : undefined}
               className={cn(
                 "flex items-center gap-3 rounded-xl border-2 px-3.5 py-2.5 font-display text-sm uppercase tracking-wide transition-all duration-100",
                 active
@@ -187,6 +188,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
+            aria-haspopup="dialog"
+            aria-expanded={mobileOpen}
+            aria-controls="app-mobile-nav"
             className="rounded-xl border-3 border-ink bg-cream p-2 shadow-brutal-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-grape/40"
           >
             <Menu className="h-5 w-5" />
@@ -217,6 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              id="app-mobile-nav"
               role="dialog"
               aria-modal="true"
               aria-label="Navigation menu"

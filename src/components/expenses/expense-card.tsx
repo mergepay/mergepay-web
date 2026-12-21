@@ -20,6 +20,7 @@ import { useUpdateExpenseMutation } from "@/hooks/useExpenseMutations";
 import { Input, Label, Textarea, FieldError } from "@/components/ui/input";
 import { validateMergepayMemo } from "@/lib/validations/memo";
 import { Timestamp } from "@/components/timestamp";
+import { StellarErrorBoundary } from "@/components/ui/StellarErrorBoundary";
 import { ExpenseReceiptModal } from "@/components/ExpenseReceiptModal";
 import { MemoBadge } from "@/components/stellar/MemoBadge";
 import type { Expense, GroupMember } from "@/lib/types";
@@ -337,12 +338,14 @@ export function ExpenseCard({
         </div>
       )}
 
-      <SettleDialog
-        open={!!settleTarget}
-        onClose={() => setSettleTarget(null)}
-        groupId={groupId}
-        target={settleTarget}
-      />
+      <StellarErrorBoundary title="Settlement failed">
+        <SettleDialog
+          open={!!settleTarget}
+          onClose={() => setSettleTarget(null)}
+          groupId={groupId}
+          target={settleTarget}
+        />
+      </StellarErrorBoundary>
 
       {expense.receiptUrl && (
         <ReceiptPreview

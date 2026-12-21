@@ -3,6 +3,8 @@
 import React, { useState, useCallback } from "react";
 import { Wallet, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { walletRemediationDescription } from "@/lib/walletToasts";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuth as useAuthStore, type WalletConnectionError } from "@/lib/auth-store";
 import { isFreighterAvailable, WalletError, WalletNotInstalledError } from "@/lib/stellar";
@@ -44,6 +46,15 @@ export function WalletConnection({
           message: "Freighter browser extension was not detected in this browser.",
         };
         setWalletError(notInstalledErr);
+        toast.error("Freighter not detected. Please install Freighter and try again.", {
+          description: "Freighter browser extension was not detected in this browser.",
+          action: {
+            label: "Get Freighter",
+            onClick: () => {
+              window.open("https://freighter.app", "_blank", "noopener,noreferrer");
+            },
+          },
+        });
         setDialogOpen(true);
         return;
       }
@@ -63,11 +74,14 @@ export function WalletConnection({
           code: e.code,
           message: e.message,
         });
+        const remediation = walletRemediationDescription(e.code);
+        toast.error(e.message, remediation ? { description: remediation, duration: 10_000 } : { duration: 10_000 });
       } else if (e instanceof Error) {
         setWalletError({
           code: "unknown",
           message: e.message,
         });
+        toast.error(e.message, { duration: 5_000 });
       }
     } finally {
       setLoading(false);

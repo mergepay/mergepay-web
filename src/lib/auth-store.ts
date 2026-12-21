@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage, type StateStorage } from "zustand/middleware";
+import { browserStorage } from "./browser-storage";
 import type { User } from "./types";
 import { TOKEN_STORAGE_KEY } from "./constants";
 import { isPersistedSessionExpired } from "./walletSession";
@@ -116,25 +117,6 @@ export function isPersistedAuthState(value: unknown): value is PersistedAuthStat
   );
 }
 
-/** Storage stub for SSR and for browsers that refuse storage access. */
-function unavailableStorage(): StateStorage {
-  return {
-    getItem: () => null,
-    setItem: () => {},
-    removeItem: () => {},
-  };
-}
-
-function browserLocalStorage(): Storage | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage;
-  } catch {
-    // Safari private mode and blocked-storage embedders throw on access.
-    return null;
-  }
-}
-
 /**
  * The auth store's persistence, as a `StateStorage` that refuses to hand back
  * a payload it cannot trust (#543).
@@ -147,8 +129,7 @@ function browserLocalStorage(): Storage | null {
  * either — see `partialize` below and the note in `walletSession.ts`.
  */
 function createAuthSessionStorage(): StateStorage {
-  const local = browserLocalStorage();
-  if (!local) return unavailableStorage();
+  const local = browserStorage;
   return {
     getItem(name) {
       const raw = local.getItem(name);

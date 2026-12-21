@@ -182,7 +182,7 @@ async function refreshAccessToken(): Promise<string | null> {
  * Reset the wallet and account-specific stores before showing the re-auth
  * dialog. A refresh failure must leave the same clean state as a logout.
  */
-function markSessionExpired(): void {
+export function markSessionExpired(): void {
   if (expiryHandled) return;
   expiryHandled = true;
   clearClientSession();

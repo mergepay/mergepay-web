@@ -537,10 +537,10 @@ describe("useCreateExpenseMutation — balances & activity cache transitions (#3
     });
 
     // Before the network answers, the payer already paid the new expense
-    // (`me` +10 net: paid 20, owes 10) and the feed carries the optimistic
-    // event.
+    // (`me` starts at +10, pays 20 and owes 10, so it moves to +20) and the
+    // feed carries the optimistic event.
     await waitFor(() => {
-      expect(nets()).toEqual(["10", "-10"]);
+      expect(nets()).toEqual(["20", "-20"]);
     });
     await waitFor(() => {
       expect(activity()?.activities).toHaveLength(1);
@@ -576,7 +576,7 @@ describe("useCreateExpenseMutation — balances & activity cache transitions (#3
     });
 
     await waitFor(() => {
-      expect(nets()).toEqual(["10", "-10"]);
+      expect(nets()).toEqual(["20", "-20"]);
       expect(activity()?.activities).toHaveLength(1);
     });
 
