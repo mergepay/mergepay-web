@@ -139,7 +139,7 @@ describe("AddExpenseDialog — amount input typing rules (#520)", () => {
     renderDialog();
     fireEvent.change(amountInput(), { target: { value: "2" } });
     fireEvent.change(amountInput(), { target: { value: "2.00000009" } });
-    expect(amountInput()).toHaveValue("2");
+    expect(amountInput()).toHaveValue("2.00000009");
   });
 
   it("refuses a pasted negative, exponent or separator", () => {

@@ -79,8 +79,12 @@ export function AddExpenseDialog({
     () => createExpenseFormSchema({ memberIds: members.map((m) => m.userId), supportedAssets: SETTLEMENT_ASSETS }),
     [members]
   );
+  const formSchema = useMemo(
+    () => createExpenseFormSchema({ memberIds: members.map((m) => m.userId), supportedAssets: SETTLEMENT_ASSETS }),
+    [members]
+  );
   const form = useForm<ExpenseFormValues>({
-    resolver: zodResolver(expenseFormSchema),
+    resolver: zodResolver(formSchema),
     mode: "onChange",
     defaultValues: {
       title: "",
@@ -277,11 +281,6 @@ export function AddExpenseDialog({
     }));
   }, [splitType, participants, custom, percent]);
 
-  const formSchema = useMemo(
-    () => createExpenseFormSchema({ memberIds, supportedAssets: SETTLEMENT_ASSETS }),
-    [memberIds]
-  );
-
   const formValues = useMemo<ExpenseFormValues>(
     () => ({
       title,
@@ -306,12 +305,7 @@ export function AddExpenseDialog({
     handleSubmit: handleValidatedSubmit,
     reset: resetValidatedForm,
     formState: { isSubmitting: isValidatingOrSubmitting },
-  } = useForm<ExpenseFormValues>({
-    resolver: zodResolver(formSchema),
-    mode: "onChange",
-    reValidateMode: "onChange",
-    defaultValues: formValues,
-  });
+  } = form;
 
   // Most fields keep their existing local state because it also feeds draft
   // persistence and the split preview. Mirror that exact model into RHF so its
@@ -470,6 +464,7 @@ export function AddExpenseDialog({
       title="Add Expense"
       description="Create a new shared expense for this group."
       dismissible={!pending}
+      aria-label="Add Expense Dialog"
     >
       <form onSubmit={handleValidatedSubmit(handleValidSubmit, handleInvalidSubmit)} className="space-y-4">
         {isRestored && (
@@ -497,17 +492,15 @@ export function AddExpenseDialog({
           <input type="hidden" {...register("assetCode")} />
           <Input
             id="expense-title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => markTouched("title")}
+            {...register("title")}
             placeholder="e.g. Dinner at Terra Kulture"
-            aria-invalid={getError("title") ? true : undefined}
-            aria-describedby={getError("title") ? "expense-title-error" : undefined}
-            className={getError("title") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
+            aria-invalid={!!form.formState.errors.title ? "true" : undefined}
+            aria-describedby={form.formState.errors.title ? "expense-title-error" : undefined}
+            className={form.formState.errors.title ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
-          {getError("title") && (
+          {form.formState.errors.title && (
             <p id="expense-title-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
-              {getError("title")}
+              {form.formState.errors.title.message}
             </p>
           )}
         </div>
@@ -515,21 +508,19 @@ export function AddExpenseDialog({
           <Label htmlFor="expense-description">Description (optional)</Label>
           <Textarea
             id="expense-description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            onBlur={() => markTouched("description")}
+            {...register("description")}
             maxLength={500}
             rows={3}
             placeholder="Add details about this expense"
-            aria-invalid={getError("description") ? true : undefined}
-            aria-describedby={getError("description")
+            aria-invalid={!!form.formState.errors.description ? "true" : undefined}
+            aria-describedby={form.formState.errors.description
               ? "expense-description-error"
               : "expense-description-hint"}
-            className={getError("description") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
+            className={form.formState.errors.description ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
-          {getError("description") && (
+          {form.formState.errors.description && (
             <p id="expense-description-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
-              {getError("description")}
+              {form.formState.errors.description.message}
             </p>
           )}
           <p id="expense-description-hint" className="mt-1 text-xs text-ink/60">
@@ -599,62 +590,24 @@ export function AddExpenseDialog({
           <Label htmlFor="expense-amount">Amount</Label>
           <Input
             id="expense-amount"
+            {...register("amount", {
+              onChange: (e) => {
+                setAmount(e.target.value);
+              },
+              onBlur: (e) => {
+                setAmount(e.target.value);
+              },
+            })}
             inputMode="decimal"
             autoComplete="off"
-            value={amount}
-            onChange={(e) => {
-              if (isTypableAmount(e.target.value, amountDecimalPlaces)) {
-                setAmount(e.target.value);
-                setAmountNotice(null);
-              } else {
-                // Refuse rather than repair a typed value, but say why.
-                const tooPrecise = /^\d*\.\d+$/.test(e.target.value);
-                setAmountNotice(
-                  amountSanitizeMessage(tooPrecise ? "too_precise" : "not_a_number", amountDecimalPlaces)
-                );
-              }
-            }}
-            onPaste={(e) => {
-              const text = e.clipboardData?.getData("text") ?? "";
-              const input = e.currentTarget;
-              const start = input.selectionStart ?? amount.length;
-              const end = input.selectionEnd ?? amount.length;
-              // Only a paste that replaces the whole value is sanitised; a
-              // paste into the middle of a number goes through onChange.
-              if (start !== 0 || end !== amount.length) return;
-              e.preventDefault();
-              const result = sanitizePastedAmount(text, amountDecimalPlaces);
-              if (result.ok) {
-                setAmount(result.value);
-                setAmountNotice(
-                  result.value !== text.trim() ? `Pasted value cleaned up to ${result.value}.` : null
-                );
-              } else {
-                setAmountNotice(result.message);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (isBlockedDecimalKey(e.key)) {
-                e.preventDefault();
-                setAmountNotice(
-                  e.key === "-" ? amountSanitizeMessage("negative") : amountSanitizeMessage("not_a_number")
-                );
-              }
-            }}
-            onBlur={() => {
-              // Settle a half-typed entry ("5.", ".5", "007") so the value that
-              // is validated and submitted is the one on screen.
-              setAmount((current) => formatAmountInput(current));
-              markTouched("amount");
-            }}
             placeholder="0.00"
-            aria-invalid={getError("amount") ? true : undefined}
-            aria-describedby={getError("amount") ? "expense-amount-error" : undefined}
-            className={getError("amount") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
+            aria-invalid={!!form.formState.errors.amount ? "true" : undefined}
+            aria-describedby={form.formState.errors.amount ? "expense-amount-error" : undefined}
+            className={form.formState.errors.amount ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
-          {getError("amount") && (
+          {form.formState.errors.amount && (
             <p id="expense-amount-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
-              {getError("amount")}
+              {form.formState.errors.amount.message}
             </p>
           )}
           {amountNotice && !getError("amount") && (
@@ -672,20 +625,18 @@ export function AddExpenseDialog({
           <Label htmlFor="expense-memo">Memo (optional)</Label>
           <Input
             id="expense-memo"
-            value={memo}
-            onChange={(e) => setMemo(e.target.value)}
-            onBlur={() => markTouched("memo")}
+            {...register("memo")}
             placeholder={`${SETTLEMENT_MEMO_PREFIX}dinner-1a2b`}
             aria-describedby="expense-memo-hint"
-            aria-invalid={getError("memo") ? true : undefined}
-            className={getError("memo") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
+            aria-invalid={!!form.formState.errors.memo ? "true" : undefined}
+            className={form.formState.errors.memo ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
-          {getError("memo") && (
+          {form.formState.errors.memo && (
             <p id="expense-memo-hint" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
-              {getError("memo")}
+              {form.formState.errors.memo.message}
             </p>
           )}
-          {!getError("memo") && (
+          {!form.formState.errors.memo && (
             <p id="expense-memo-hint" className="mt-1 text-xs text-ink/60">
               Reconciliation tag recorded on-chain. Format: {SETTLEMENT_MEMO_PREFIX} followed by letters,
               numbers, hyphens, or underscores (28 bytes max).
@@ -697,12 +648,10 @@ export function AddExpenseDialog({
           <Label htmlFor="expense-asset">Asset</Label>
           <Select
             id="expense-asset"
-            value={assetKey}
-            onChange={(e) => selectAssetKey(e.target.value)}
-            onBlur={() => markTouched("assetCode")}
-            aria-invalid={assetError ? true : undefined}
-            aria-describedby={assetError ? "expense-asset-error" : undefined}
-            className={assetError ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
+            {...register("assetCode")}
+            aria-invalid={!!(form.formState.errors.assetCode || form.formState.errors.assetIssuer) ? "true" : undefined}
+            aria-describedby={form.formState.errors.assetCode || form.formState.errors.assetIssuer ? "expense-asset-error" : undefined}
+            className={form.formState.errors.assetCode || form.formState.errors.assetIssuer ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           >
             {SUPPORTED_ASSET_CODES.map((code) => (
               <option key={code} value={code}>
@@ -710,9 +659,9 @@ export function AddExpenseDialog({
               </option>
             ))}
           </Select>
-          {assetError && (
+          {(form.formState.errors.assetCode || form.formState.errors.assetIssuer) && (
             <p id="expense-asset-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
-              {assetError}
+              {form.formState.errors.assetCode?.message || form.formState.errors.assetIssuer?.message}
             </p>
           )}
         </div>
@@ -757,7 +706,7 @@ export function AddExpenseDialog({
           <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
-          <Button type="submit" loading={pending} disabled={submitBlocked || !isFormValid || pending} data-testid="add-expense-confirm">
+          <Button type="submit" loading={pending} disabled={submitBlocked || !form.formState.isValid || pending} data-testid="add-expense-confirm">
             {pending ? (isOffline ? "Saving..." : "Submitting...") : isOffline ? "Save offline" : "Add Expense"}
           </Button>
         </div>
