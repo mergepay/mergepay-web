@@ -274,6 +274,18 @@ export type ParticipantEntry = z.infer<typeof participantEntrySchema>;
 export type ParticipantSplit = z.infer<typeof participantSplitSchema>;
 
 // ---------------------------------------------------------------------------
+// Expense creation (#1039)
+// ---------------------------------------------------------------------------
+
+/**
+ * Expense creation payload schema aligned with `CreateExpenseRequest`.
+ * Reuses the existing strict expense form contract (amount precision, split
+ * invariants, memo format) so forms and payload gates share one source.
+ */
+export { expenseFormSchema as createExpenseFormSchema } from "./validations/expense";
+export type { ExpenseFormValues as CreateExpenseFormValues } from "./validations/expense";
+
+// ---------------------------------------------------------------------------
 // Field-error helper
 // ---------------------------------------------------------------------------
 
