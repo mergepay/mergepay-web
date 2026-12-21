@@ -128,6 +128,7 @@ export default function LoginPage() {
           code: "not_installed",
           message: "Freighter browser extension was not detected in this browser.",
         });
+        toast.error("Stellar Freighter extension not found. Please install it from freighter.app and refresh the page.");
         return;
       }
       setHasFreighter(true);
@@ -144,6 +145,9 @@ export default function LoginPage() {
         // Kept on screen rather than in a toast: fixing this means going into
         // the extension, which takes longer than a toast lives.
         setWalletNetwork(e.walletNetwork);
+        toast.error(
+          `Your wallet is on ${e.walletNetwork} — switch it to ${EXPECTED_NETWORK_LABEL} and try again.`
+        );
       } else if (e instanceof WalletError) {
         setWalletError({
           code: e.code,
