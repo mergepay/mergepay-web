@@ -124,14 +124,14 @@ describe("AddExpenseDialog — amount input typing rules (#520)", () => {
   it("accepts a plain decimal amount", () => {
     renderDialog();
     fireEvent.change(amountInput(), { target: { value: "12.5" } });
-    expect(amountInput()).toHaveValue("12.5");
+    expect(amountInput().value).toBe("12.5");
   });
 
   it("keeps every way-station on the way to a decimal", () => {
     renderDialog();
     for (const partial of ["", "5", "5.", ".5", "0.0000001"]) {
       fireEvent.change(amountInput(), { target: { value: partial } });
-      expect(amountInput()).toHaveValue(partial);
+      expect(amountInput().value).toBe(partial);
     }
   });
 
@@ -139,7 +139,7 @@ describe("AddExpenseDialog — amount input typing rules (#520)", () => {
     renderDialog();
     fireEvent.change(amountInput(), { target: { value: "2" } });
     fireEvent.change(amountInput(), { target: { value: "2.00000009" } });
-    expect(amountInput()).toHaveValue("2.00000009");
+    expect(amountInput().value).toBe("2.00000009");
   });
 
   it("refuses a pasted negative, exponent or separator", () => {
