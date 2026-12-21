@@ -39,14 +39,14 @@ describe("WalletErrorBoundary", () => {
     );
   });
 
-  it("renders wallet locked fallback card with Try Again action", () => {
+  it("renders wallet locked fallback card with Reconnect Wallet action", () => {
     render(
       <WalletErrorBoundary>
         <Bomb error={new WalletLockedError()} />
       </WalletErrorBoundary>
     );
     expect(screen.getByText("Wallet Locked")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /reconnect wallet/i })).toBeInTheDocument();
   });
 
   it("renders user rejected cancellation fallback correctly", () => {
@@ -69,7 +69,7 @@ describe("WalletErrorBoundary", () => {
     );
   });
 
-  it("recovers and renders children again after Try Again once the fault is cleared", () => {
+  it("recovers and renders children again after Reconnect Wallet once the fault is cleared", () => {
     let shouldThrow = true;
     function Flaky() {
       if (shouldThrow) throw new WalletLockedError();
@@ -83,7 +83,7 @@ describe("WalletErrorBoundary", () => {
     );
     expect(screen.getByText("Wallet Locked")).toBeInTheDocument();
     shouldThrow = false;
-    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    fireEvent.click(screen.getByRole("button", { name: /reconnect wallet/i }));
     expect(onReset).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Wallet ready")).toBeInTheDocument();
   });

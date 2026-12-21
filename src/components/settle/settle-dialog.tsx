@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Clock, Loader2, Lock, PenLine, Plug, QrCode, RefreshCcw, Send, ShieldX, Wallet } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
+import { WalletErrorBoundary } from "@/components/wallet/WalletErrorBoundary";
 import { TxProgress, TxStatusPanel } from "@/components/ui/tx-progress";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -496,6 +497,7 @@ export function SettleDialog({
     description={`Send ${formatMoney(active.amount, active.assetCode)} to ${active.to.displayName}. You sign the payment in your wallet; Mergepay never holds your keys.`}
     dismissible={dismissible}
   >
+    <WalletErrorBoundary subject="settlement" onReset={() => { void run(); }}>
     <div className="space-y-5">
       <div className="rounded-2xl border-3 border-ink bg-paper p-5"><div className="flex items-center justify-between"><span className="font-display text-xs uppercase tracking-widest text-ink/50">Paying</span><AssetBadge code={active.assetCode} /></div><div className="mt-3 flex items-center gap-3"><Avatar user={active.to} size="lg" /><div><p className="font-display text-lg uppercase tracking-tight">{active.to.displayName}</p><Money value={active.amount} assetCode={active.assetCode} className="text-2xl" /></div></div></div>
       {step === "review" && <CurrencyTicker assetCode={active.assetCode} amount={active.amount} />}
@@ -647,6 +649,7 @@ export function SettleDialog({
         </div>
       </div>}
     </div>
+    </WalletErrorBoundary>
   </Dialog>
   {trustlineAsset && wallet.address && (
     <TrustlinePromptModal
