@@ -305,7 +305,7 @@ export function AddExpenseDialog({
     register,
     handleSubmit: handleValidatedSubmit,
     reset: resetValidatedForm,
-    formState: { isSubmitting: isValidatingOrSubmitting },
+    formState: { errors: rhfErrors, isSubmitting: isValidatingOrSubmitting },
   } = useForm<ExpenseFormValues>({
     resolver: zodResolver(formSchema),
     mode: "onChange",
@@ -381,7 +381,9 @@ export function AddExpenseDialog({
   function handleInvalidSubmit() {
     setShowErrors(true);
     setSubmitError(null);
-    toast.error("Please fix the errors before submitting");
+    toast.error("Please fix the errors before submitting", {
+      description: "Check all required fields, valid amounts, and participant splits.",
+    });
   }
 
   async function handleValidSubmit(values: ExpenseFormValues) {
@@ -456,7 +458,7 @@ export function AddExpenseDialog({
       assetCode: assetKey,
       assetIssuer: asset.issuer,
       splitType: "equal",
-      shares: members.map((member) => ({ userId: member.userId })),
+      shares: members.map((member) => ({ userId: member.userId, weight: 1 })),
       payerUserId,
       memo: undefined,
       receiptUrl: null,
