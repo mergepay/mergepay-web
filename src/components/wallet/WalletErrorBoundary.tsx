@@ -119,7 +119,7 @@ export class WalletErrorBoundary extends Component<Props, State> {
                   onClick={this.handleReset}
                   className="border-2 border-ink bg-cream font-bold shadow-brutal-sm hover:bg-paper"
                 >
-                  <RefreshCcw className="h-4 w-4 mr-1.5" /> Try Again
+                  <RefreshCcw className="h-4 w-4 mr-1.5" /> Reconnect Wallet
                 </Button>
 
                 {showInstallLink && (
