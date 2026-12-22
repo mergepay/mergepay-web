@@ -75,8 +75,9 @@ const FAILURES = [
   },
 ];
 
+// Named as a hook so the rules of hooks accept the wrapper calls inside it.
 type Run = (error: unknown) => {
-  hook: () => { mutate: (vars: never) => void; isPending: boolean; isError: boolean };
+  useHook: () => { mutate: (vars: never) => void; isPending: boolean; isError: boolean };
   vars: unknown;
 };
 
@@ -84,23 +85,23 @@ type Run = (error: unknown) => {
 const MUTATIONS: Record<string, Run> = {
   useSettleExpense: (error) => {
     vi.mocked(api.settleExpense).mockRejectedValue(error);
-    return { hook: () => useSettleExpense("g1") as never, vars: { expenseId: "e1" } };
+    return { useHook: () => useSettleExpense("g1") as never, vars: { expenseId: "e1" } };
   },
   useBulkSettle: (error) => {
     vi.mocked(api.bulkSettleExpenses).mockRejectedValue(error);
-    return { hook: () => useBulkSettle("g1") as never, vars: { expenseIds: ["e1", "e2"] } };
+    return { useHook: () => useBulkSettle("g1") as never, vars: { expenseIds: ["e1", "e2"] } };
   },
   useCreateSettlement: (error) => {
     vi.mocked(api.createSettlement).mockRejectedValue(error);
-    return { hook: () => useCreateSettlement("g1") as never, vars: { toUserId: "u2", amount: "5", assetCode: "XLM" } };
+    return { useHook: () => useCreateSettlement("g1") as never, vars: { toUserId: "u2", amount: "5", assetCode: "XLM" } };
   },
   useConfirmSettlement: (error) => {
     vi.mocked(api.confirmSettlement).mockRejectedValue(error);
-    return { hook: () => useConfirmSettlement("g1") as never, vars: { settlementId: "s1", data: { signedXdr: "AAAA" } } };
+    return { useHook: () => useConfirmSettlement("g1") as never, vars: { settlementId: "s1", data: { signedXdr: "AAAA" } } };
   },
   useSettleBalanceMutation: (error) => {
     vi.mocked(api.createSettlement).mockRejectedValue(error);
-    return { hook: () => useSettleBalanceMutation("g1") as never, vars: { toUserId: "u2", amount: "5", assetCode: "XLM" } };
+    return { useHook: () => useSettleBalanceMutation("g1") as never, vars: { toUserId: "u2", amount: "5", assetCode: "XLM" } };
   },
   useSettleBalance: (error) => {
     // This hook calls fetch directly; an ApiRequestError's status and message
@@ -112,7 +113,7 @@ const MUTATIONS: Record<string, Run> = {
       }
       throw error instanceof ApiRequestError ? new TypeError("Failed to fetch") : error;
     }));
-    return { hook: () => useSettleBalance() as never, vars: { from: "u1", to: "u2", amount: 5 } };
+    return { useHook: () => useSettleBalance() as never, vars: { from: "u1", to: "u2", amount: 5 } };
   },
 };
 
@@ -136,8 +137,8 @@ describe("settlement mutations surface every failure as a toast (#766)", () => {
       // there is ambiguous and covered by its own test below.
       if (hookName === "useConfirmSettlement" && failure.name === "network failure") continue;
       it(`${hookName}: ${failure.name}`, async () => {
-        const { hook, vars } = run(failure.error());
-        const { result } = renderHook(hook, { wrapper: wrapper() });
+        const { useHook, vars } = run(failure.error());
+        const { result } = renderHook(useHook, { wrapper: wrapper() });
 
         // mutate(), not mutateAsync(): the fire-and-forget path is the one
         // that used to fail silently, and it must not leak a rejection.
