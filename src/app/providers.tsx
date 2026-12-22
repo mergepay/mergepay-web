@@ -8,6 +8,7 @@ import { createQueryClient } from "@/lib/queryClient";
 import { setSessionExpiredHandler } from "@/lib/api";
 import { toast } from "sonner";
 import { useSessionRestore } from "@/hooks/useSessionRestore";
+import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 
 /**
  * Runs the one-time wallet session restore. It lives inside the query
@@ -39,6 +40,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <SessionRestore />
+        {/* Global shortcuts and the "?" cheat sheet, on every route (#927). */}
+        <KeyboardShortcuts />
         {children}
         <Toaster
           position="bottom-right"

@@ -39,6 +39,19 @@ describe("LocalStorageDraft Utils", () => {
     assert.deepEqual(data, { title: "Test" });
   });
 
+  it("discards drafts older than seven days", () => {
+    store["draft-expired"] = JSON.stringify({
+      title: "Old dinner",
+      updatedAt: Date.now() - 8 * 24 * 60 * 60 * 1000,
+    });
+
+    const { restored, data } = getLocalStorageDraft("draft-expired");
+
+    assert.equal(restored, false);
+    assert.equal(data, null);
+    assert.equal(store["draft-expired"], undefined);
+  });
+
   it("returns null if no draft exists", () => {
     const { restored, data } = getLocalStorageDraft("missing-draft");
     assert.equal(restored, false);

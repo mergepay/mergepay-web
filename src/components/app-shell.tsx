@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Banknote,
   History,
+  Keyboard,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -35,6 +36,9 @@ import { OfflineBanner } from "./OfflineBanner";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { BottomNav } from "./layout/BottomNav";
 import { CommandPalette } from "./CommandPalette";
+import { GroupSwitchDialog } from "./layout/GroupSwitchDialog";
+import { useShortcut } from "@/hooks/useShortcut";
+import { runShortcut } from "@/lib/keyboardShortcuts";
 
 
 export const NAV = [
@@ -55,6 +59,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { refresh: refreshWallet, ...walletStatus } = useWalletStatus();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
+  const [groupSwitchOpen, setGroupSwitchOpen] = useState(false);
+
+  // "G" — switch group, on every signed-in page (#927).
+  useShortcut("switch-group", () => setGroupSwitchOpen(true));
   const drawerRef = useRef<HTMLDivElement>(null);
 
   // Escape, Tab trapping, focus containment and the page scroll lock while the
@@ -118,6 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
+              aria-current={active ? "page" : undefined}
               className={cn(
                 "flex items-center gap-3 rounded-xl border-2 px-3.5 py-2.5 font-display text-sm uppercase tracking-wide transition-all duration-100",
                 active
@@ -137,6 +146,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <ThemeToggle />
         </div>
         <WalletStatusPanel status={walletStatus} onRefresh={refreshWallet} />
+        {/* A pointer- and screen-reader-reachable way into the cheat sheet,
+            which keeps working with single-key shortcuts turned off. */}
+        <button
+          type="button"
+          onClick={() => {
+            setMobileOpen(false);
+            runShortcut("show-help");
+          }}
+          aria-keyshortcuts="?"
+          aria-haspopup="dialog"
+          data-testid="open-keyboard-shortcuts"
+          className="flex w-full items-center gap-2 rounded-xl border-2 border-transparent px-3.5 py-2 text-sm font-bold text-ink/70 transition-colors hover:border-ink hover:bg-cream focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-grape/40"
+        >
+          <Keyboard className="h-4 w-4" aria-hidden="true" />
+          Keyboard shortcuts
+          <kbd className="ml-auto rounded-md border-2 border-ink bg-cream px-1.5 font-mono text-xs" aria-hidden="true">
+            ?
+          </kbd>
+        </button>
       </div>
       {user && (
         <div className="border-t-3 border-ink p-3">
@@ -187,6 +215,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
+            aria-haspopup="dialog"
+            aria-expanded={mobileOpen}
+            aria-controls="app-mobile-nav"
             className="rounded-xl border-3 border-ink bg-cream p-2 shadow-brutal-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-grape/40"
           >
             <Menu className="h-5 w-5" />
@@ -217,13 +248,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              id="app-mobile-nav"
               role="dialog"
               aria-modal="true"
-              aria-label="Navigation menu"
+              aria-labelledby="app-mobile-nav-title"
               // The dialog is where focus lands, so it has to be focusable.
               tabIndex={-1}
               className="absolute inset-y-0 left-0 flex w-72 flex-col border-r-3 border-ink bg-paper outline-none"
             >
+              <h2 id="app-mobile-nav-title" className="sr-only">
+                Navigation menu
+              </h2>
               <button
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close navigation menu"
@@ -259,6 +294,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
       <BottomNav />
       <CommandPalette open={cmdPaletteOpen} onClose={() => setCmdPaletteOpen(false)} />
+      {/* Mounted only while open, so the shell does not subscribe every page
+          to the groups query just to have the switcher ready. Closing still
+          returns focus: the dialog's focus hook restores it on unmount. */}
+      {groupSwitchOpen && (
+        <GroupSwitchDialog open onClose={() => setGroupSwitchOpen(false)} />
+      )}
     </div>
   );
 }

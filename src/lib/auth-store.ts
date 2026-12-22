@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage, type StateStorage } from "zustand/middleware";
+import { browserStorage } from "./browser-storage";
 import type { User } from "./types";
 import { TOKEN_STORAGE_KEY } from "./constants";
 import { isPersistedSessionExpired } from "./walletSession";
@@ -7,6 +8,7 @@ import { isPersistedSessionExpired } from "./walletSession";
 export interface PersistedSession {
   publicKey: string;
   lastAuthenticatedAt: string | null;
+  walletConnected: boolean | null;
 }
 
 export type WalletConnectionErrorCode =
@@ -29,6 +31,7 @@ export interface AuthState {
   user: User | null;
   lastAuthenticatedAt: string | null;
   activeWalletPublicKey: string | null;
+  walletConnected: boolean | null;
   restoreStatus: "idle" | "checking" | "settled";
   sessionExpired: boolean;
   walletError: WalletConnectionError | null;
@@ -36,6 +39,7 @@ export interface AuthState {
   clear: () => void;
   forgetWallet: () => void;
   setActiveWalletPublicKey: (publicKey: string | null) => void;
+  setWalletConnected: (connected: boolean | null) => void;
   setRestoreStatus: (status: "idle" | "checking" | "settled") => void;
   setSessionExpired: (expired: boolean) => void;
   setWalletError: (error: WalletConnectionError | null) => void;
@@ -46,6 +50,7 @@ export interface AuthState {
 export interface PersistedAuthState {
   user: User | null;
   lastAuthenticatedAt: string | null;
+  walletConnected: boolean | null;
 }
 
 /**
@@ -53,7 +58,7 @@ export interface PersistedAuthState {
  * is dropped rather than migrated, because the only thing stored is a public
  * identity that a single click can re-establish.
  */
-export const SESSION_SCHEMA_VERSION = 1;
+export const SESSION_SCHEMA_VERSION = 2;
 
 let memoryToken: string | null = null;
 
@@ -86,6 +91,12 @@ function isPersistedTimestamp(value: unknown): value is string | null {
   return !Number.isNaN(Date.parse(value));
 }
 
+export function isPersistedWalletConnected(
+  value: unknown
+): value is boolean | null | undefined {
+  return value === undefined || value === null || typeof value === "boolean";
+}
+
 /**
  * Validate the inner state object zustand unwrapped from the envelope.
  *
@@ -100,28 +111,10 @@ export function isPersistedAuthState(value: unknown): value is PersistedAuthStat
     return false;
   }
   return (
-    typeof state.lastAuthenticatedAt === "undefined" ||
-    isPersistedTimestamp(state.lastAuthenticatedAt)
+    (typeof state.lastAuthenticatedAt === "undefined" ||
+      isPersistedTimestamp(state.lastAuthenticatedAt)) &&
+    isPersistedWalletConnected(state.walletConnected)
   );
-}
-
-/** Storage stub for SSR and for browsers that refuse storage access. */
-function unavailableStorage(): StateStorage {
-  return {
-    getItem: () => null,
-    setItem: () => {},
-    removeItem: () => {},
-  };
-}
-
-function browserLocalStorage(): Storage | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage;
-  } catch {
-    // Safari private mode and blocked-storage embedders throw on access.
-    return null;
-  }
 }
 
 /**
@@ -136,8 +129,7 @@ function browserLocalStorage(): Storage | null {
  * either — see `partialize` below and the note in `walletSession.ts`.
  */
 function createAuthSessionStorage(): StateStorage {
-  const local = browserLocalStorage();
-  if (!local) return unavailableStorage();
+  const local = browserStorage;
   return {
     getItem(name) {
       const raw = local.getItem(name);
@@ -172,6 +164,7 @@ export const useAuth = create<AuthState>()(
       user: null,
       lastAuthenticatedAt: null,
       activeWalletPublicKey: null,
+      walletConnected: null,
       restoreStatus: "idle",
       sessionExpired: false,
       walletError: null,
@@ -182,6 +175,7 @@ export const useAuth = create<AuthState>()(
           user,
           lastAuthenticatedAt: new Date().toISOString(),
           activeWalletPublicKey: user.stellarPublicKey,
+          walletConnected: true,
           restoreStatus: "settled",
           sessionExpired: false,
           walletError: null,
@@ -192,6 +186,7 @@ export const useAuth = create<AuthState>()(
         set({
           token: null,
           user: null,
+          walletConnected: null,
           restoreStatus: "settled",
           sessionExpired: false,
           walletError: null,
@@ -204,6 +199,7 @@ export const useAuth = create<AuthState>()(
           user: null,
           lastAuthenticatedAt: null,
           activeWalletPublicKey: null,
+          walletConnected: null,
           restoreStatus: "settled",
           sessionExpired: false,
           walletError: null,
@@ -211,6 +207,9 @@ export const useAuth = create<AuthState>()(
       },
       setActiveWalletPublicKey: (publicKey: string | null) => {
         set({ activeWalletPublicKey: publicKey });
+      },
+      setWalletConnected: (walletConnected: boolean | null) => {
+        set({ walletConnected });
       },
       setRestoreStatus: (status: "idle" | "checking" | "settled") => {
         set({ restoreStatus: status });
@@ -232,6 +231,7 @@ export const useAuth = create<AuthState>()(
       partialize: (state) => ({
         user: state.user,
         lastAuthenticatedAt: state.lastAuthenticatedAt,
+        walletConnected: state.walletConnected,
       }),
       // `partialize` only guards the write side. zustand's default merge
       // spreads every key the payload happens to hold into the store, so a
@@ -247,6 +247,10 @@ export const useAuth = create<AuthState>()(
           lastAuthenticatedAt: isPersistedTimestamp(lastAuthenticatedAt)
             ? lastAuthenticatedAt
             : null,
+          walletConnected: isPersistedWalletConnected(payload.walletConnected)
+            ? payload.walletConnected ?? null
+            : null,
+          restoreStatus: "idle",
         };
       },
       onRehydrateStorage: () => {
@@ -282,5 +286,6 @@ export function getPersistedSession(): PersistedSession | null {
   return {
     publicKey: state.user.stellarPublicKey,
     lastAuthenticatedAt: state.lastAuthenticatedAt,
+    walletConnected: state.walletConnected,
   };
 }

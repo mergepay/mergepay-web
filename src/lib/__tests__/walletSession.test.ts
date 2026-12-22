@@ -5,7 +5,9 @@ import {
   decideSessionRestore,
   isPersistedSessionExpired,
   shouldPurgeAccountData,
+  walletSessionNotice,
   type SessionRestoreInput,
+  type WalletSessionNoticeInput,
   type WalletSnapshot,
 } from "../walletSession";
 
@@ -196,14 +198,76 @@ describe("shouldPurgeAccountData (#113)", () => {
   });
 });
 
-describe("session storage safety (#113)", () => {
-  it("only ever describes public wallet identity", () => {
-    // The persisted shape is the contract: a public key and a timestamp.
-    // Anything secret would have to appear here first.
-    const persisted = { publicKey: KEY, lastAuthenticatedAt: FRESH };
+describe("session storage safety (#113, #1056)", () => {
+  it("only ever describes public wallet identity and connection state", () => {
+    const persisted = {
+      publicKey: KEY,
+      lastAuthenticatedAt: FRESH,
+      walletConnected: true,
+    };
     assert.deepEqual(Object.keys(persisted).sort(), [
       "lastAuthenticatedAt",
       "publicKey",
+      "walletConnected",
     ]);
+    assert.equal(typeof persisted.walletConnected, "boolean");
+  });
+});
+
+describe("walletSessionNotice (#1056)", () => {
+  function noticeInput(
+    overrides: Partial<WalletSessionNoticeInput> = {}
+  ): WalletSessionNoticeInput {
+    return {
+      restoreStatus: "settled",
+      hasPersistedSession: true,
+      sessionExpired: false,
+      persistedWalletConnected: true,
+      liveWalletConnected: true,
+      walletError: null,
+      ...overrides,
+    };
+  }
+
+  it("reports a reconnect while a saved session is being verified", () => {
+    const notice = walletSessionNotice(
+      noticeInput({ restoreStatus: "checking", liveWalletConnected: null })
+    );
+    assert.equal(notice?.kind, "reconnecting");
+    assert.match(notice?.label ?? "", /reconnecting/i);
+  });
+
+  it("reports an expired session after a 401", () => {
+    const notice = walletSessionNotice(noticeInput({ sessionExpired: true }));
+    assert.equal(notice?.kind, "expired");
+    assert.match(notice?.description ?? "", /sign in again/i);
+  });
+
+  it("reports an expired wallet session when the saved wallet is gone", () => {
+    const notice = walletSessionNotice(
+      noticeInput({ liveWalletConnected: false })
+    );
+    assert.equal(notice?.kind, "expired");
+    assert.match(notice?.label ?? "", /wallet session expired/i);
+  });
+
+  it("surfaces a locked or missing Freighter wallet", () => {
+    const notice = walletSessionNotice(
+      noticeInput({
+        walletError: { code: "locked", message: "Freighter is locked" },
+      })
+    );
+    assert.equal(notice?.kind, "expired");
+    assert.equal(notice?.description, "Freighter is locked");
+  });
+
+  it("stays quiet once the wallet and session are healthy", () => {
+    assert.equal(walletSessionNotice(noticeInput()), null);
+    assert.equal(
+      walletSessionNotice(
+        noticeInput({ restoreStatus: "checking", hasPersistedSession: false })
+      ),
+      null
+    );
   });
 });

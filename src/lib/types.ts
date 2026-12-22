@@ -112,7 +112,13 @@ export interface GroupMember {
   id: string;
   groupId: string;
   userId: string;
-  role: Role;
+  /**
+   * Optional on the wire: payloads from before roles existed omit it. The
+   * response schema defaults a missing role to "member", and readers go
+   * through `memberRole()` (src/lib/group-utils.ts), so an old payload never
+   * grants admin by accident (#778).
+   */
+  role?: Role;
   joinedAt: string;
   user: User;
 }

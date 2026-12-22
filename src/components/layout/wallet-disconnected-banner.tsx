@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { WalletError } from "@/lib/stellar";
+import { showWalletErrorToast } from "@/lib/walletToasts";
 import { toast } from "sonner";
 import { Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useWalletConnectionMonitor } from "@/hooks/useWalletConnectionMonitor";
 import { useWalletStore } from "@/lib/wallet-store";
+import { handleApiError } from "@/lib/errorHandler";
 
 /**
  * Persistent, non-intrusive banner shown at the top of the app when the
@@ -21,8 +23,8 @@ import { useWalletStore } from "@/lib/wallet-store";
  */
 export function WalletDisconnectedBanner() {
   const { token, login } = useAuth();
-  const queryClient = useQueryClient();
   const [reconnecting, setReconnecting] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useWalletConnectionMonitor(Boolean(token));
 
@@ -32,19 +34,26 @@ export function WalletDisconnectedBanner() {
 
   async function reconnect() {
     setReconnecting(true);
+    setFailed(false);
     try {
       // The full SEP-10 login sequence (challenge → sign → verify), the
       // same flow used for the initial sign-in.
       await login();
+      // Dismiss the banner now rather than on the monitor's next poll;
+      // login() has already refreshed every query.
       useWalletStore.getState().setConnected(true);
-      // login() invalidates every query; this makes the refresh explicit
-      // so banner dismissal and fresh data always arrive together.
-      await queryClient.invalidateQueries();
       toast.success("Wallet reconnected");
-    } catch {
-      // login() already surfaces the reason (wallet rejected, not
-      // installed, network) via its own error toast — stay silent here
-      // so the failure is never shown twice.
+    } catch (e) {
+      // `login()` rethrows and leaves display to its caller (see
+      // useAuth), so the banner owns the message (#1022): a typed wallet
+      // failure gets its remediation toast, anything else the central
+      // handler. The banner stays up with a retry state.
+      setFailed(true);
+      if (e instanceof WalletError) {
+        showWalletErrorToast(e.code, e.message);
+      } else {
+        handleApiError(e, "Could not reconnect your wallet. Please try again.");
+      }
     } finally {
       setReconnecting(false);
     }
@@ -57,10 +66,12 @@ export function WalletDisconnectedBanner() {
     >
       <p className="flex items-center gap-2 text-sm font-bold">
         <Wallet className="h-4 w-4 shrink-0" />
-        Wallet disconnected. Please reconnect.
+        {failed
+          ? "Reconnect failed. Unlock Freighter, then try again."
+          : "Couldn’t confirm your wallet. Check Freighter and reconnect."}
       </p>
-      <Button size="sm" onClick={reconnect} loading={reconnecting}>
-        Reconnect
+      <Button size="sm" onClick={reconnect} loading={reconnecting} data-testid="wallet-reconnect">
+        {failed ? "Try again" : "Reconnect"}
       </Button>
     </div>
   );

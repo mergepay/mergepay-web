@@ -8,6 +8,7 @@ import {
   retryDelayWithBackoff,
   shouldRetryRequest,
 } from "./retryPolicy";
+import { isRetriesExhausted } from "./fetchWithRetry";
 
 /**
  * Global React Query caching strategy.
@@ -47,6 +48,9 @@ export const DEFAULT_RETRY_COUNT = MAX_TRANSIENT_RETRIES;
  */
 export function queryRetry(failureCount: number, error: unknown): boolean {
   if (isSessionExpired()) return false;
+  // The fetch client already retried this one with backoff (#791); retrying
+  // again here would multiply the attempts instead of adding to them.
+  if (isRetriesExhausted(error)) return false;
   return shouldRetryRequest(failureCount, error, {
     maxRetries: DEFAULT_RETRY_COUNT,
   });

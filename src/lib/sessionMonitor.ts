@@ -14,6 +14,7 @@
  * client (which would be a cycle).
  */
 
+import { useWalletStore } from "./wallet-store";
 import { useAssetStore } from "./asset-store";
 import { useAuth } from "./auth-store";
 import { useGroupFilterStore } from "./group-filter-store";
@@ -50,6 +51,7 @@ export function isUnauthorizedStatus(status: number): boolean {
  */
 export function clearClientSession(): void {
   useAuth.getState().forgetWallet();
+  useWalletStore.getState().setConnected(null);
   useGroupStore.getState().clear();
   useGroupFilterStore.getState().clearAll();
   useAssetStore.getState().resetActiveAsset();

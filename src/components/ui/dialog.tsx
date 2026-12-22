@@ -8,6 +8,7 @@ import { Button } from "./button";
 import { useDialogFocus } from "./useDialogFocus";
 
 export interface DialogProps {
+  id?: string;
   open: boolean;
   onClose: () => void;
   title: string;
@@ -18,7 +19,34 @@ export interface DialogProps {
   dismissible?: boolean;
 }
 
+export interface DialogTriggerProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  open: boolean;
+  dialogId?: string;
+  "aria-label"?: string;
+}
+
+/**
+ * Accessible trigger button for neobrutalist dialogs (#1003).
+ * Exposes `aria-haspopup="dialog"`, `aria-expanded`, and optional `aria-controls`.
+ */
+export const DialogTrigger = React.forwardRef<HTMLButtonElement, DialogTriggerProps>(
+  function DialogTrigger({ open, dialogId, type = "button", ...props }, ref) {
+    return (
+      <button
+        ref={ref}
+        type={type}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={dialogId}
+        {...props}
+      />
+    );
+  }
+);
+
 export function Dialog({
+  id,
   open,
   onClose,
   title,
@@ -44,17 +72,16 @@ export function Dialog({
         className="fixed inset-0 bg-surface/60 backdrop-blur-sm transition-opacity"
         onClick={dismissible ? onClose : undefined}
         aria-hidden="true"
-        aria-label="Background"
       />
 
       {/* Dialog Window */}
       <div
+        id={id}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        aria-label={title ? `Dialog: ${title}` : "Dialog"}
         tabIndex={-1}
         className={cn(
           "relative z-10 flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-2xl border-3 border-ink bg-paper p-4 sm:p-6 shadow-brutal outline-none max-h-[85vh] sm:max-h-[90vh]",
@@ -71,7 +98,7 @@ export function Dialog({
               size="sm"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="h-8 w-8 p-0 rounded-lg"
+              className="h-8 w-8 p-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
             >
               <X className="h-4 w-4" />
             </Button>
