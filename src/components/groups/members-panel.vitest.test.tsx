@@ -154,6 +154,15 @@ describe("MembersPanel member menu", () => {
     await waitFor(() => expect(screen.getByTestId("members-announcer")).toHaveTextContent("Ada is now Viewer"));
   });
 
+  it.each(["Enter", " "])("%j selects a focused role and closes the menu", (key) => {
+    renderPanel();
+    fireEvent.keyDown(trigger(), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("menuitemradio", { name: "Admin" }), { key });
+    expect(mocks.updateRole).toHaveBeenCalledWith({ memberId: "m2", role: "admin" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger()).toHaveFocus();
+  });
+
   it("re-choosing the current role does not send a request", () => {
     renderPanel();
     fireEvent.click(trigger());

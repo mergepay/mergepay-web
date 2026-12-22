@@ -223,6 +223,12 @@ export function DropdownMenu({
       triggerRef.current?.focus();
       return;
     }
+    if ((event.key === "Enter" || event.key === " ") && current >= 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      items[current]?.click();
+      return;
+    }
     const target = menuNavigationTarget(event.key, states, current);
     if (target !== null) {
       event.preventDefault();
