@@ -147,7 +147,7 @@ export function AccessibleDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
-      aria-label={title}
+      aria-label={title ? undefined : "Dialog"}
       onKeyDown={(e) => {
         if (e.key === "Tab") {
           // Wrap Tab/Shift+Tab inside the dialog (#1024).
