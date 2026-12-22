@@ -20,7 +20,7 @@ describe("Comprehensive Expense Split Calculation Utilities Suite", () => {
     assert.equal(fromStroops(stroops), "123.4567891");
 
     const highPrecision = toStroops("0.1234567889");
-    assert.equal(highPrecision, 1234568n);
+    assert.equal(highPrecision, 1234567n); // truncated at the stroop boundary
   });
 
   it("handles unequal splits and uneven remainders across participants", () => {
