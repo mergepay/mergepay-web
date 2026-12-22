@@ -24,6 +24,8 @@ import { StellarErrorBoundary } from "@/components/ui/StellarErrorBoundary";
 import { ExpenseReceiptModal } from "@/components/ExpenseReceiptModal";
 import { MemoBadge } from "@/components/stellar/MemoBadge";
 import type { Expense, GroupMember } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { gridCell, gridCellFocusClass, useRovingGrid } from "@/hooks/useRovingGrid";
 
 export function ExpenseCard({
   expense,
@@ -253,32 +255,7 @@ export function ExpenseCard({
             </span>
             {expense.memo && <MemoBadge memo={expense.memo} compact />}
           </div>
-          <div className="space-y-1.5">
-            {expense.shares.map((share) => {
-              const isMine = share.userId === currentUserId;
-              return (
-                <div
-                  key={share.id}
-                  data-testid="expense-share"
-                  data-user-id={share.userId}
-                  className="flex items-center justify-between rounded-lg border-2 border-ink bg-white px-3 py-1.5"
-                >
-                  <span className="flex items-center gap-2">
-                    <Avatar user={share.user} size="sm" />
-                    <span className="text-sm font-bold">
-                      {share.user.displayName}
-                      {isMine && <span className="ml-1 text-ink/40">(you)</span>}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Money value={share.shareAmount} assetCode={expense.assetCode} assetIssuer={expense.assetIssuer} />
-                    <FiatInline amount={share.shareAmount} assetCode={expense.assetCode} />
-                    <Badge tone={statusTone(share.status)}>{share.status}</Badge>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          <ShareBreakdownGrid expense={expense} currentUserId={currentUserId} />
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-2">
@@ -362,5 +339,83 @@ export function ExpenseCard({
         expense={expense}
       />
     </Card>
+  );
+}
+
+/**
+ * The member breakdown of an expense as an ARIA data grid (#806): one tab stop
+ * for the whole table, then arrow keys between member, share and status
+ * (see `useRovingGrid`). A visually hidden header row names the columns, so a
+ * screen reader announces "Share, 12.50 XLM" rather than a bare amount.
+ */
+function ShareBreakdownGrid({
+  expense,
+  currentUserId,
+}: {
+  expense: Expense;
+  currentUserId?: string | null;
+}) {
+  const { gridProps } = useRovingGrid<HTMLDivElement>();
+  return (
+    <div
+      role="grid"
+      aria-label={`Shares of "${expense.title}"`}
+      aria-rowcount={expense.shares.length + 1}
+      aria-colcount={3}
+      data-testid="expense-share-grid"
+      className="space-y-1.5"
+      {...gridProps}
+    >
+      <div role="row" aria-rowindex={1} className="sr-only">
+        <span role="columnheader">Member</span>
+        <span role="columnheader">Share</span>
+        <span role="columnheader">Status</span>
+      </div>
+      {expense.shares.map((share, index) => {
+        const isMine = share.userId === currentUserId;
+        return (
+          <div
+            key={share.id}
+            role="row"
+            aria-rowindex={index + 2}
+            data-testid="expense-share"
+            data-user-id={share.userId}
+            className="flex items-center justify-between gap-2 rounded-lg border-2 border-ink bg-white px-3 py-1.5"
+          >
+            <span
+              role="gridcell"
+              aria-colindex={1}
+              {...gridCell}
+              className={cn("flex min-w-0 items-center gap-2 rounded-md", gridCellFocusClass)}
+            >
+              <Avatar user={share.user} size="sm" />
+              <span className="truncate text-sm font-bold">
+                {share.user.displayName}
+                {isMine && <span className="ml-1 text-ink/40">(you)</span>}
+              </span>
+            </span>
+            <span className="flex items-center gap-2">
+              <span
+                role="gridcell"
+                aria-colindex={2}
+                {...gridCell}
+                className={cn("flex items-center gap-2 rounded-md", gridCellFocusClass)}
+              >
+                <Money value={share.shareAmount} assetCode={expense.assetCode} assetIssuer={expense.assetIssuer} />
+                <FiatInline amount={share.shareAmount} assetCode={expense.assetCode} />
+              </span>
+              <span
+                role="gridcell"
+                aria-colindex={3}
+                {...gridCell}
+                className={cn("rounded-md", gridCellFocusClass)}
+              >
+                <Badge tone={statusTone(share.status)}>{share.status}</Badge>
+              </span>
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
