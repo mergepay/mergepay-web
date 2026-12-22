@@ -43,7 +43,7 @@ test.describe("Core navigation and wallet connection smoke test", () => {
 
     const connectButton = page.getByRole("button", { name: /connect freighter/i });
     await expect(connectButton).toBeVisible();
-    await expect(connectButton).toHaveClass(/shadow-\[4px_4px_0px_0px_#111\]/);
+    await expect(connectButton).toHaveClass(/shadow-brutal/);
 
     const walletTriggers = page.locator('button:has-text("Wallet"), button:has-text("Connect"), [data-testid="wallet-trigger"]');
     if (await walletTriggers.count() > 0) {
