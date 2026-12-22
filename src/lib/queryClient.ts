@@ -74,18 +74,33 @@ export function queryRetryDelay(failureCount: number, error: unknown): number {
  */
 export function createQueryClient(): QueryClient {
   const mutationCache = new MutationCache({
-    onError: (error) => {
-      if (typeof window !== "undefined") {
-        toast.error(error instanceof Error ? error.message : "An unexpected error occurred during mutation");
-      }
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        toast.error("Network unavailable. Your transaction could not be submitted.");
-      }
-    },
     onMutate: () => {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         toast.error("You are currently offline. Please reconnect before submitting changes.");
       }
+    },
+    onError: (error, _variables, _context, mutation) => {
+      // Global fallback (#1041): a failed mutation always surfaces a toast.
+      // Mutations that report their own failure (an `onError` of their own,
+      // or `meta.suppressGlobalErrorToast`) are skipped so users never see
+      // the same error twice.
+      if (
+        typeof window !== "undefined" &&
+        !mutation.options.onError &&
+        !mutation.meta?.suppressGlobalErrorToast
+      ) {
+        toast.error(
+          error instanceof Error && error.message
+            ? error.message
+            : "Something went wrong. Please try again.",
+        );
+      }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        toast.error("Network unavailable. Your transaction could not be submitted.");
+      }
+      // Leave mutations in a recoverable state while the browser is offline so
+      // they can resume cleanly once connectivity returns. The app-level forms
+      // already gate submit buttons when `navigator.onLine` is false.
     },
   });
 

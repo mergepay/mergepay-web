@@ -648,10 +648,10 @@ export const api = {
    * `pending` / `submitted` so the UI can advance to confirmed/failed as
    * the Stellar transaction reaches a terminal state.
    */
-   getSettlement: (id: string) =>
-     request<SettlementResponse>(`/settlements/${id}`, {
-       schema: SettlementResponseSchema as unknown as z.ZodType<SettlementResponse>,
-     }),
+  getSettlement: (id: string) =>
+    request<SettlementResponse>(`/settlements/${id}`, {
+      schema: SettlementResponseSchema as unknown as z.ZodType<SettlementResponse>,
+    }),
   getBalances: (groupId: string) =>
     request<BalancesResponse>(`/groups/${groupId}/balances`, {
       schema: BalancesResponseSchema as unknown as z.ZodType<BalancesResponse>,
