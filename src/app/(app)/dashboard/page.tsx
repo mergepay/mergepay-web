@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@/hooks/useAuth";
-import { useGroups } from "@/lib/queries";
+import { useDashboardData } from "@/hooks/useDashboardData";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -25,7 +25,11 @@ import { GroupCardSkeleton, SkeletonBoundary } from "@/components/ui/skeleton";
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { data, isLoading, error, refetch } = useGroups();
+  // Groups and wallet balances start loading together in this render (#800);
+  // the treasury card below reads the same balances cache entry, so neither
+  // section waits on the other, and either can fail without hiding the other.
+  const dashboard = useDashboardData();
+  const { data: groupRows, isLoading, error, refetch } = dashboard.groups;
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   // SEP-24 on/off-ramp (#374) — opened from the fiat ramp card below.
@@ -41,10 +45,10 @@ export default function DashboardPage() {
     setRampOpen(true);
   }
 
-  const groups = data?.groups ?? [];
+  const groups = groupRows ?? [];
 
   return (
-    <ErrorBoundary onReset={() => refetch()}>
+    <ErrorBoundary onReset={() => void dashboard.retryFailed()}>
 <div className="space-y-6 max-w-full box-border overflow-x-hidden px-1 sm:px-0">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
