@@ -45,6 +45,7 @@ import {
 import type { Expense, GroupMember } from "@/lib/types";
 import { useAuth } from "@/lib/auth-store";
 import { scannedInvitePath } from "@/lib/inviteLink";
+import { useShortcut } from "@/hooks/useShortcut";
 
 export default function GroupDetailPage() {
   const params = useParams();
@@ -57,6 +58,8 @@ export default function GroupDetailPage() {
   const settlementsQuery = useSettlements(groupId);
 
   const [addExpenseOpen, setAddExpenseOpen] = useState(false);
+  // "N" — add an expense to this group (#927).
+  useShortcut("new-expense", () => setAddExpenseOpen(true));
   const [inviteOpen, setInviteOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [shareQrOpen, setShareQrOpen] = useState(false);
@@ -178,7 +181,11 @@ export default function GroupDetailPage() {
             <Button variant="outline" onClick={() => setInviteOpen(true)}>
               <Users className="h-4 w-4 mr-1" /> Invite
             </Button>
-            <Button onClick={() => setAddExpenseOpen(true)} data-testid="group-add-expense">
+            <Button
+              onClick={() => setAddExpenseOpen(true)}
+              aria-keyshortcuts="N"
+              data-testid="group-add-expense"
+            >
               <Plus className="h-4 w-4 mr-1" /> Add Expense
             </Button>
           </div>
