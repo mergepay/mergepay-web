@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 export interface ExpenseDraft {
   title: string;
@@ -31,7 +31,14 @@ export function getLocalStorageDraft<T = Record<string, string>>(
     if (!stored) {
       return { restored: false, data: null };
     }
-    const parsed = JSON.parse(stored) as T;
+    const parsed = JSON.parse(stored) as T & { updatedAt?: number };
+    if (
+      typeof parsed.updatedAt === "number" &&
+      Date.now() - parsed.updatedAt > 7 * 24 * 60 * 60 * 1000
+    ) {
+      window.localStorage.removeItem(key);
+      return { restored: false, data: null };
+    }
     return { restored: true, data: parsed };
   } catch (e) {
     console.warn(`Error reading localStorage key "${key}":`, e);
@@ -64,6 +71,8 @@ export function useLocalStorageDraft(groupId: string) {
   const key = `${STORAGE_PREFIX}${groupId}`;
   const [draft, setDraft] = useState<ExpenseDraft | null>(null);
   const [isRestored, setIsRestored] = useState<boolean>(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDraft = useRef<(ExpenseDraft & { updatedAt: number }) | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined" || !groupId) return;
@@ -80,14 +89,35 @@ export function useLocalStorageDraft(groupId: string) {
     (newDraft: ExpenseDraft) => {
       if (typeof window === "undefined" || !groupId) return;
       const draftWithTime = { ...newDraft, updatedAt: Date.now() };
-      saveLocalStorageDraft(key, draftWithTime);
+      pendingDraft.current = draftWithTime;
       setDraft(draftWithTime);
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => {
+        saveLocalStorageDraft(key, draftWithTime);
+        saveTimer.current = null;
+      }, 500);
     },
     [key, groupId]
   );
 
+  useEffect(() => {
+    return () => {
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        if (pendingDraft.current) saveLocalStorageDraft(key, pendingDraft.current);
+        saveTimer.current = null;
+        pendingDraft.current = null;
+      }
+    };
+  }, [key]);
+
   const clearDraft = useCallback(() => {
     if (typeof window === "undefined" || !groupId) return;
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    pendingDraft.current = null;
     clearLocalStorageDraft(key);
     setDraft(null);
     setIsRestored(false);
