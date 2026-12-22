@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, FileJson } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -11,6 +11,12 @@ import {
   generateGroupStatementFilename,
   downloadStatementCsv,
 } from "@/lib/csvStatement";
+import {
+  EXPORT_MIME_TYPES,
+  buildHistoryExportFilename,
+  downloadTextFile,
+  historyToJson,
+} from "@/lib/utils/export";
 import type { Expense, Settlement } from "@/lib/types";
 
 /**
@@ -68,6 +74,22 @@ export function ExportGroupStatementButton({
     );
   }
 
+  /**
+   * JSON export (#925): full per-share detail for the same group so
+   * bookkeeping tools can read dates, memos and the split breakdown without
+   * parsing CSV columns.
+   */
+  function handleExportJson() {
+    const json = historyToJson(expenses, settlements, { groupId });
+    const filename = buildHistoryExportFilename(groupId, "json");
+    if (!downloadTextFile(json, filename, EXPORT_MIME_TYPES.json)) {
+      toast.error("Downloads are not available in this browser.");
+      return;
+    }
+    setOpen(false);
+    toast.success("Exported group statement as JSON");
+  }
+
   return (
     <>
       <Button
@@ -81,7 +103,7 @@ export function ExportGroupStatementButton({
             : "No expenses or settlements to export yet"
         }
       >
-        <Download className="h-4 w-4" /> Export CSV
+        <Download className="h-4 w-4" aria-hidden="true" /> Export CSV
       </Button>
 
       <Dialog
@@ -141,8 +163,11 @@ export function ExportGroupStatementButton({
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
+            <Button variant="outline" onClick={handleExportJson} disabled={!hasData}>
+              <FileJson className="h-4 w-4" aria-hidden="true" /> Download JSON
+            </Button>
             <Button onClick={handleExport} disabled={!hasData}>
-              <Download className="h-4 w-4" /> Download CSV
+              <Download className="h-4 w-4" aria-hidden="true" /> Download CSV
             </Button>
           </div>
         </div>

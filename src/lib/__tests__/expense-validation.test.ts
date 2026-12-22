@@ -136,4 +136,41 @@ describe("expense creation validation contract", () => {
     }
     assert.equal(parse({ amount: "922337203685.4775808" }).success, false);
   });
+
+  it("explicitly tests negative amounts, precision overflows, and invalid participant splits", () => {
+    const negResult = parse({ amount: "-10.5" });
+    assert.equal(negResult.success, false);
+
+    const precisionResult = parse({ amount: "10.12345678" });
+    assert.equal(precisionResult.success, false);
+
+    const badSplitResult = parse({
+      splitType: "custom",
+      amount: "10",
+      shares: [
+        { userId: "user-a", amount: "4" },
+        { userId: "user-b", amount: "4" },
+      ],
+    });
+    assert.equal(badSplitResult.success, false);
+  });
+
+  it("rejects zero and negative amounts with a descriptive amount error", () => {
+    for (const amount of ["0", "0.0000000", "-1", "-0.0000001"]) {
+      const result = parse({ amount });
+      assert.equal(result.success, false, amount);
+      assert.match(issueAt(result, "amount")?.message ?? "", /greater than zero|plain number/i);
+      assert.equal(expenseCreationSchema.safeParse({ ...validExpense, amount }).success, false, amount);
+    }
+  });
+
+  it("requires at least one split recipient", () => {
+    const result = parse({ shares: [] });
+    assert.equal(result.success, false);
+    assert.match(issueAt(result, "shares")?.message ?? "", /at least one participant/i);
+    assert.equal(
+      expenseCreationSchema.safeParse({ ...validExpense, shares: [] }).success,
+      false
+    );
+  });
 });

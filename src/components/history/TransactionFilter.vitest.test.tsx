@@ -178,4 +178,50 @@ describe("TransactionFilter Component (#718)", () => {
     expect(usdcSettled).toHaveLength(1);
     expect(usdcSettled[0].id).toBe("s1");
   });
+
+  it("links the date inputs with min/max and warns about a reversed range (#824)", () => {
+    const onStartDateChange = vi.fn();
+    const onEndDateChange = vi.fn();
+    render(
+      <TransactionFilter
+        selectedAsset="ALL"
+        onAssetChange={vi.fn()}
+        selectedStatus="ALL"
+        onStatusChange={vi.fn()}
+        startDate="2024-03-10"
+        onStartDateChange={onStartDateChange}
+        endDate="2024-03-01"
+        onEndDateChange={onEndDateChange}
+      />
+    );
+
+    const start = screen.getByLabelText("Start date");
+    const end = screen.getByLabelText("End date");
+    expect(start).toHaveAttribute("max", "2024-03-01");
+    expect(end).toHaveAttribute("min", "2024-03-10");
+    expect(screen.getByRole("alert")).toHaveTextContent(/start date must be on or before/i);
+
+    fireEvent.change(end, { target: { value: "2024-03-20" } });
+    expect(onEndDateChange).toHaveBeenCalledWith("2024-03-20");
+  });
+
+  it("does not overwrite URL/search params with stored preferences on mount (#824)", () => {
+    localStorage.setItem(
+      "mergepay:group_prefs:default",
+      JSON.stringify({ historyFilters: { selectedAsset: "XLM" } })
+    );
+    const onAssetChange = vi.fn();
+    render(
+      <TransactionFilter
+        selectedAsset="USDC"
+        onAssetChange={onAssetChange}
+        selectedStatus="ALL"
+        onStatusChange={vi.fn()}
+      />
+    );
+
+    expect(onAssetChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "USDC" })).toHaveAttribute("aria-pressed", "true");
+    localStorage.clear();
+  });
 });

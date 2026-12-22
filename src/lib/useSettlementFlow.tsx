@@ -273,10 +273,13 @@ export function useSettlementFlow(groupId: string) {
           return;
         }
 
-        // 4. Confirm with the API (submits to Stellar)
+        // 4. Confirm with the API (submits to Stellar). Passing the transfer
+        // lets useConfirmSettlement apply the optimistic balance update and
+        // roll it back if the submission fails (#1028).
         const { settlement } = await confirm.mutateAsync({
           settlementId: intent.settlement.id,
           data: { signedXdr },
+          optimisticTransfer: intent.settlement,
         });
 
         setSettlementId(intent.settlement.id);

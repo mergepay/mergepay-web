@@ -224,7 +224,7 @@ describe("TreasuryBalanceWidget (#344)", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/could not load balances/i);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+      fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     });
     expect(refetch).toHaveBeenCalled();
   });

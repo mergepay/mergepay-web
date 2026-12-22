@@ -3,6 +3,9 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import LoginPage from "./page";
 import * as stellar from "@/lib/stellar";
 import { useAuth as useAuthStore } from "@/lib/auth-store";
+import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
+import { resetShortcutHandlers } from "@/lib/keyboardShortcuts";
+import { dialogStack } from "@/lib/dialog";
 
 const mockReplace = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -133,5 +136,53 @@ describe("LoginPage Freighter Error Handling & Retry (#716)", () => {
       expect(screen.queryByTestId("wallet-warning-dialog")).not.toBeInTheDocument();
     });
     expect(useAuthStore.getState().walletError).toBeNull();
+  });
+});
+
+describe("LoginPage W shortcut (#927)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuthStore.getState().clear();
+    useAuthStore.getState().clearWalletError();
+    sessionStorage.clear();
+    resetShortcutHandlers();
+    dialogStack.clear();
+  });
+
+  it("connects Freighter when W is pressed, like the button", async () => {
+    vi.mocked(stellar.isFreighterAvailable).mockResolvedValue(false);
+    render(
+      <>
+        <KeyboardShortcuts />
+        <LoginPage />
+      </>
+    );
+
+    expect(screen.getByTestId("login-connect")).toHaveAttribute("aria-keyshortcuts", "W");
+    // The page probes for Freighter on mount; count only what W adds.
+    const before = vi.mocked(stellar.isFreighterAvailable).mock.calls.length;
+    fireEvent.keyDown(document.body, { key: "w", bubbles: true });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("wallet-warning-dialog")).toBeInTheDocument();
+    });
+    expect(vi.mocked(stellar.isFreighterAvailable).mock.calls.length).toBe(before + 1);
+  });
+
+  it("does nothing when W is typed into a field", () => {
+    vi.mocked(stellar.isFreighterAvailable).mockResolvedValue(false);
+    render(
+      <>
+        <KeyboardShortcuts />
+        <input aria-label="Notes" />
+        <LoginPage />
+      </>
+    );
+    const field = screen.getByLabelText("Notes");
+    field.focus();
+    const before = vi.mocked(stellar.isFreighterAvailable).mock.calls.length;
+    fireEvent.keyDown(field, { key: "w", bubbles: true });
+    expect(vi.mocked(stellar.isFreighterAvailable).mock.calls.length).toBe(before);
+    expect(screen.queryByTestId("wallet-warning-dialog")).toBeNull();
   });
 });

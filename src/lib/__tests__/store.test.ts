@@ -109,23 +109,37 @@ describe("auth store persistence (#543)", () => {
 
     const raw = persistedRaw() ?? "";
     const written = JSON.parse(raw).state as Record<string, unknown>;
-    assert.deepEqual(Object.keys(written).sort(), ["lastAuthenticatedAt", "user"]);
+    assert.deepEqual(Object.keys(written).sort(), [
+      "lastAuthenticatedAt",
+      "user",
+      "walletConnected",
+    ]);
     assert.deepEqual(written.user, USER);
     assert.equal(typeof written.lastAuthenticatedAt, "string");
+    assert.equal(written.walletConnected, true);
     for (const forbidden of ["live.jwt.value", "token", "secret", "xdr"]) {
       assert.ok(!raw.includes(forbidden), `expected no "${forbidden}" in storage`);
     }
     assert.equal(mod.getToken(), "live.jwt.value", "the token stays in memory");
   });
 
-  it("re-hydrates the public key and session status on reload", async () => {
+  it("re-hydrates the public key, connection state and session status on reload", async () => {
     await rehydrateFrom(
-      envelope({ user: USER, lastAuthenticatedAt: new Date().toISOString() }, currentVersion())
+      envelope(
+        {
+          user: USER,
+          lastAuthenticatedAt: new Date().toISOString(),
+          walletConnected: true,
+        },
+        currentVersion()
+      )
     );
 
     assert.deepEqual(state().user, USER);
     assert.equal(state().activeWalletPublicKey, USER.stellarPublicKey);
+    assert.equal(state().walletConnected, true);
     assert.equal(mod.getPersistedSession()?.publicKey, USER.stellarPublicKey);
+    assert.equal(mod.getPersistedSession()?.walletConnected, true);
     // Restoring a session must not mint a token that was never issued here.
     assert.equal(state().token, null);
     assert.equal(mod.getToken(), null);
@@ -180,16 +194,13 @@ describe("auth store persistence (#543)", () => {
     assert.equal(state().activeWalletPublicKey, null);
   });
 
-  it("restores only the two public fields, never a credential or a flag", async () => {
-    // Storage is writable by anything on the origin, so a payload can carry
-    // keys the store never writes: a bearer token (which would make
-    // `isAuthenticated` true without a login), `sessionExpired`, or a
-    // pre-settled `restoreStatus`. None of them may reach the store.
+  it("restores only the public fields, never a credential or a live session flag", async () => {
     await rehydrateFrom(
       envelope(
         {
           user: USER,
           lastAuthenticatedAt: new Date().toISOString(),
+          walletConnected: false,
           token: "forged.jwt.value",
           sessionExpired: true,
           restoreStatus: "idle",
@@ -201,6 +212,8 @@ describe("auth store persistence (#543)", () => {
     assert.equal(state().token, null);
     assert.equal(mod.getToken(), null);
     assert.equal(state().sessionExpired, false);
+    assert.equal(state().restoreStatus, "idle");
+    assert.equal(state().walletConnected, false);
     assert.deepEqual(state().user, USER);
   });
 });
@@ -277,15 +290,17 @@ describe("corrupt and untrusted storage payloads (#543)", () => {
 });
 
 describe("forgetWallet and logout", () => {
-  it("removes the persisted identity", async () => {
+  it("removes the persisted identity and connection state", async () => {
     state().setSession("live.jwt.value", USER);
     assert.ok(persistedRaw());
+    assert.equal(state().walletConnected, true);
 
     state().forgetWallet();
 
     assert.equal(state().user, null);
     assert.equal(state().lastAuthenticatedAt, null);
     assert.equal(state().activeWalletPublicKey, null);
+    assert.equal(state().walletConnected, null);
     assert.equal(mod.getPersistedSession(), null);
     assert.equal(mod.getToken(), null);
 
@@ -341,7 +356,33 @@ describe("isPersistedUser", () => {
 describe("isPersistedAuthState", () => {
   it("treats an absent payload as logged out, not corrupt", async () => {
     assert.equal(mod.isPersistedAuthState(undefined), true);
-    assert.equal(mod.isPersistedAuthState({ user: null, lastAuthenticatedAt: null }), true);
+    assert.equal(
+      mod.isPersistedAuthState({
+        user: null,
+        lastAuthenticatedAt: null,
+        walletConnected: null,
+      }),
+      true
+    );
+  });
+
+  it("requires a boolean or null connection flag when one is present", async () => {
+    assert.equal(
+      mod.isPersistedAuthState({
+        user: null,
+        lastAuthenticatedAt: null,
+        walletConnected: true,
+      }),
+      true
+    );
+    assert.equal(
+      mod.isPersistedAuthState({
+        user: null,
+        lastAuthenticatedAt: null,
+        walletConnected: "yes",
+      }),
+      false
+    );
   });
 
   it("requires a usable timestamp when one is present", async () => {

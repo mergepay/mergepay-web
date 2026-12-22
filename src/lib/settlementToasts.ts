@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import type { ClassifiedSettlementError } from "@/lib/stellar/transactions";
+import { classifySettlementError, type ClassifiedSettlementError } from "@/lib/stellar/transactions";
 
 /**
  * Final-result toasts for a settlement.
@@ -63,6 +63,23 @@ export function notifySettlementFailure(
     id: SETTLEMENT_FAILURE_TOAST_ID,
     duration: view.level === "warning" ? 8_000 : 10_000,
   });
+}
+
+/**
+ * The `onError` of every settlement mutation: classify what the mutation threw
+ * (declined in the wallet, network, API refusal, or unknown) and raise the
+ * settlement failure toast.
+ *
+ * It shares `SETTLEMENT_FAILURE_TOAST_ID` with the dialogs' own reports, so
+ * when a dialog also reports the same failure with more context (whether the
+ * wallet had already signed), its toast replaces this one instead of stacking
+ * a second toast on top.
+ */
+export function notifySettlementMutationError(
+  error: unknown,
+  options: { submitted?: boolean } = {}
+): void {
+  notifySettlementFailure(classifySettlementError(error), options);
 }
 
 /**

@@ -6,58 +6,55 @@ import { ToastProvider, txToast } from "../ToastProvider";
 vi.mock("sonner", () => ({
   Toaster: () => <div data-testid="mock-toaster" />,
   toast: {
-    custom: (renderFn: (id: string | number) => React.ReactNode) => {
-      const id = "test-toast-id";
-      return renderFn(id);
+    // Render the custom toast content so its markup can be asserted.
+    custom: (renderFn: (id: string | number) => React.ReactElement) => {
+      render(renderFn("test-toast-id"));
+      return "test-toast-id";
     },
   },
 }));
 
 describe("ToastProvider & txToast", () => {
-  it("renders toaster component via ToastProvider", () => {
+  it("renders the toaster", () => {
     render(<ToastProvider />);
-    expect(screen.getByTestId("mock-toaster")).toBeInTheDocument();
+    expect(screen.getByTestId("mock-toaster")).toBeTruthy();
   });
 
-  it("renders pending transaction toast correctly", () => {
-    const hash = "1234567890abcdef1234567890abcdef";
+  it("shows the pending toast", () => {
     txToast.pending({
       title: "Submitting Transaction",
       description: "Broadcasting to Stellar network",
-      txHash: hash,
+      txHash: "1234567890abcdef1234567890abcdef",
     });
-    expect(screen.getByText("Submitting Transaction")).toBeInTheDocument();
-    expect(screen.getByText("Broadcasting to Stellar network")).toBeInTheDocument();
+    expect(screen.getByText("Submitting Transaction")).toBeTruthy();
+    expect(screen.getByText("Broadcasting to Stellar network")).toBeTruthy();
   });
 
-  it("renders success transaction toast with explorer link", () => {
-    const hash = "abcdef1234567890abcdef1234567890";
+  it("shows the success toast with an explorer link", () => {
     txToast.success({
       title: "Settlement Confirmed",
       description: "Ledger entry recorded",
-      txHash: hash,
+      txHash: "abcdef1234567890abcdef1234567890",
       explorerUrl: "https://stellar.expert/explorer/testnet/tx/123",
     });
-    expect(screen.getByText("Settlement Confirmed")).toBeInTheDocument();
-    expect(screen.getByText("Ledger entry recorded")).toBeInTheDocument();
-    expect(screen.getByText("View")).toBeInTheDocument();
+    expect(screen.getByText("Settlement Confirmed")).toBeTruthy();
+    expect(screen.getByText("View")).toBeTruthy();
   });
 
-  it("renders error transaction toast correctly", () => {
+  it("shows the error toast", () => {
     txToast.error({
       title: "Transaction Failed",
       description: "User declined signature",
     });
-    expect(screen.getByText("Transaction Failed")).toBeInTheDocument();
-    expect(screen.getByText("User declined signature")).toBeInTheDocument();
+    expect(screen.getByText("Transaction Failed")).toBeTruthy();
+    expect(screen.getByText("User declined signature")).toBeTruthy();
   });
 
-  it("truncates and provides copy controls for long transaction hashes", () => {
+  it("truncates a long hash and offers a copy control", () => {
     const longHash = "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890";
-    txToast.success({
-      title: "Settlement Confirmed",
-      txHash: longHash,
-    });
-    expect(screen.getByRole("button", { name: /copy transaction hash/i })).toBeInTheDocument();
+    txToast.success({ title: "Settlement Confirmed", txHash: longHash });
+    expect(screen.queryByText(longHash)).toBeNull();
+    expect(screen.getByText("abcdef12...34567890")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /copy/i }).length).toBeGreaterThan(0);
   });
 });

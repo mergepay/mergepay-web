@@ -4,15 +4,16 @@ import React from "react";
 import { Toaster, toast } from "sonner";
 import { motion } from "framer-motion";
 import { CheckCircle2, AlertTriangle, Loader2, ExternalLink } from "lucide-react";
-import CopyButton from "./CopyButton";
-import { cn } from "@/lib/utils";
+import CopyButton from "@/components/ui/CopyButton";
+
 
 export function ToastProvider() {
   return (
     <Toaster
       position="bottom-right"
       toastOptions={{
-        className: "!bg-paper !text-ink !border-3 !border-ink !rounded-xl !shadow-brutal !p-4 !font-body",
+        className:
+          "animate-fade-in !bg-cream !text-ink !border-[3px] !border-ink !rounded-2xl !shadow-[4px_4px_0_0_#18130E] !font-bold",
       }}
     />
   );
@@ -27,7 +28,7 @@ export interface TxToastOptions {
 
 export const txToast = {
   pending: ({ title, description, txHash }: TxToastOptions) => {
-    return toast.custom((id) => (
+    return toast.custom(() => (
       <motion.div
         initial={{ opacity: 0, y: 20, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -60,7 +61,7 @@ export const txToast = {
   },
 
   success: ({ title, description, txHash, explorerUrl }: TxToastOptions) => {
-    return toast.custom((id) => (
+    return toast.custom(() => (
       <motion.div
         initial={{ opacity: 0, y: 20, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -106,7 +107,7 @@ export const txToast = {
   },
 
   error: ({ title, description, txHash }: TxToastOptions) => {
-    return toast.custom((id) => (
+    return toast.custom(() => (
       <motion.div
         initial={{ opacity: 0, y: 20, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
