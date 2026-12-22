@@ -46,6 +46,9 @@ import {
   type WalletErrorCode,
 } from "@/lib/stellar";
 import { useWalletStatus } from "@/hooks/useWalletStatus";
+import { useAuth as useAuthStore } from "@/lib/auth-store";
+import { useWalletStore } from "@/lib/wallet-store";
+import { walletSessionNotice } from "@/lib/walletSession";
 import { showWalletErrorToast } from "@/lib/walletToasts";
 import { networkDisplayName } from "@/lib/walletStatus";
 import type { TrustlineAsset } from "@/lib/trustline";
@@ -199,6 +202,20 @@ export function WalletWidget({
   className?: string;
 }) {
   const { ...status } = useWalletStatus();
+  const restoreStatus = useAuthStore((s) => s.restoreStatus);
+  const sessionExpired = useAuthStore((s) => s.sessionExpired);
+  const persistedWalletConnected = useAuthStore((s) => s.walletConnected);
+  const walletError = useAuthStore((s) => s.walletError);
+  const hasPersistedSession = useAuthStore((s) => Boolean(s.user));
+  const liveWalletConnected = useWalletStore((s) => s.isConnected);
+  const sessionNotice = walletSessionNotice({
+    restoreStatus,
+    hasPersistedSession,
+    sessionExpired,
+    persistedWalletConnected,
+    liveWalletConnected,
+    walletError,
+  });
   const [assets, setAssets] = useState<TrustlineAsset[]>([]);
   const [assetsLoading, setAssetsLoading] = useState(false);
   const [assetsError, setAssetsError] = useState(false);
@@ -341,6 +358,19 @@ export function WalletWidget({
       </div>
 
       <div className="space-y-4 p-4">
+        {sessionNotice && (
+          <div
+            role={sessionNotice.kind === "expired" ? "alert" : "status"}
+            aria-live={sessionNotice.kind === "expired" ? "assertive" : "polite"}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-ink bg-butter-pale px-3 py-2 text-xs"
+          >
+            <span className="font-display font-bold uppercase tracking-wide">
+              {sessionNotice.label}
+            </span>
+            <span className="text-ink/80">{sessionNotice.description}</span>
+          </div>
+        )}
+
         {status.kind === "checking" && (
           <div className="flex items-center gap-2 text-sm text-ink/60">
             <Loader2 className="h-4 w-4 animate-spin" /> Checking your

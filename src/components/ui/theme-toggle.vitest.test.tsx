@@ -94,6 +94,7 @@ describe("ThemeToggle (#871)", () => {
     );
 
     const btn = screen.getByRole("button", { name: /switch to/i });
+    expect(btn).toHaveClass("h-11", "w-11");
 
     fireEvent.click(btn); // system -> light
     expect(localStorage.getItem("mergepay-theme")).toBe("light");

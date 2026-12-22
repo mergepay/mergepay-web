@@ -20,12 +20,21 @@ import {
   type SplitCalculation,
 } from "../split";
 
+/**
+ * Comprehensive Zod schema for expense creation and split validation.
+ * Enforces multi-field sum invariants using .refine()/.superRefine() to prevent rounding errors.
+ *
+ * Rules mirror the `CreateExpenseRequest` contract in `src/lib/types.ts`:
+ * decimal-string amounts, Stellar asset codes, an optional issuer public
+ * key, and a non-empty participant array.
+ */
 export const expenseShareSchema = z.object({
   userId: z.string().trim().min(1, "Participant is required"),
   amount: z.string().optional(),
   percent: z.number().optional(),
 });
 
+/** Parse a Stellar 7-decimal amount string into stroop units (bigint). */
 function parseUnits(value: string): bigint {
   const trimmed = value.trim();
   const [whole, fraction = ""] = trimmed.split(".");
@@ -33,6 +42,7 @@ function parseUnits(value: string): bigint {
   return BigInt(whole || "0") * 10_000_000n + BigInt(padded);
 }
 
+/** Render stroop units back to a plain decimal string (trailing zeros dropped). */
 function unitsToDecimal(units: bigint): string {
   const sign = units < 0n ? "-" : "";
   const abs = units < 0n ? -units : units;
@@ -41,13 +51,25 @@ function unitsToDecimal(units: bigint): string {
   return frac ? `${sign}${whole}.${frac}` : `${sign}${whole}`;
 }
 
+/** Plain decimal amount (integer part + optional fraction), no sign/exponent. */
 const plainAmount = /^\d+(?:\.\d+)?$/;
+
+/**
+ * Stellar asset codes are 1–12 alphanumeric characters (XLM, USDC, …).
+ * Anything longer or containing symbols cannot exist on the network.
+ */
 const ASSET_CODE_PATTERN = /^[A-Za-z0-9]{1,12}$/;
+
+/** Exactly the "plain number" error family the UI copy promises. */
 const PLAIN_NUMBER = "Amount must be a plain number";
 const MAX_PRECISION = "Amount must have at most 7 decimal places";
 
 export const expenseFormSchema = z
   .object({
+    // Free text is checked for control characters on the trimmed input, then
+    // sanitized (NFC, invisible/bidi-override characters stripped, whitespace
+    // collapsed) *before* the length rules run, so a title made only of
+    // zero-width characters is "required", not a blank row in every list.
     title: z
       .string()
       .trim()
@@ -73,11 +95,17 @@ export const expenseFormSchema = z
       .optional(),
     amount: z
       .string()
+      // Pasted amounts often carry stray whitespace; it is not part of the value.
       .trim()
       .min(1, "Amount is required")
-      .regex(/^\d+(?:\.\d{1,7})?$/, `${PLAIN_NUMBER} with at most 7 decimal places`)
+      .regex(/^\d+(?:\.\d{1,7})?$/, `${PLAIN_NUMBER} with at most 7 decimal places`) // strict positive decimal with up to 7 decimal places
       .refine((val) => { const num = parseFloat(val); return !isNaN(num) && num > 0; }, "Amount must be greater than zero")
+      // The payload gate (`expenseCreationSchema`) rejects anything above the
+      // int64 stroop ceiling; enforce it here too so the field is flagged
+      // inline instead of failing only after submit.
       .refine(
+        // Zod still runs this after the format check fails, so only measure
+        // amounts that are well-formed (BigInt throws on "abc").
         (val) => !/^\d+(?:\.\d{1,7})?$/.test(val) || parseUnits(val) <= MAX_STROOPS,
         "Amount exceeds the maximum supported by Stellar"
       ),
@@ -104,10 +132,16 @@ export const expenseFormSchema = z
       .string()
       .optional()
       .refine((value) => value === undefined || value.trim() !== "", "Choose who paid"),
+    // Optional, but when present it must be a well-formed `MP:<code>` memo.
+    // The character cap and the charset both come from `mergepayMemoSchema`,
+    // which also enforces the 28-*byte* Stellar limit (characters alone let a
+    // multi-byte memo through and get it rejected at submission instead).
     memo: mergepayMemoSchema.nullable().optional(),
     receiptUrl: z.string().nullable().optional(),
   })
   .superRefine((data, ctx) => {
+    // Reject duplicate participants before summing shares: a repeated user
+    // id would otherwise double-count in custom/percentage splits.
     const seen = new Set<string>();
     for (let i = 0; i < data.shares.length; i++) {
       const id = data.shares[i].userId;
@@ -122,6 +156,7 @@ export const expenseFormSchema = z
       seen.add(id);
     }
 
+    // Validate amount > 0
     try {
       const totalUnits = parseUnits(data.amount);
       if (totalUnits <= 0n) {
@@ -196,9 +231,13 @@ export const expenseFormSchema = z
           });
         }
       } else if (data.splitType === "percentage") {
+        // Summed in basis points (integers) so 10.1 + 20.2 is exactly 30.30,
+        // not 30.299999999999997.
         let percentSumBp = 0;
         for (let i = 0; i < data.shares.length; i++) {
           const share = data.shares[i];
+          // A 0% row names a participant who owes nothing; NaN/Infinity can
+          // arrive from a cleared or overflowing number input.
           const percentIssue = checkSplitPercent(share.percent);
           if (percentIssue) {
             ctx.addIssue({
@@ -233,15 +272,29 @@ export type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
 export interface ExpenseFormAsset {
   code: string;
   issuer: string | null;
+  /**
+   * Decimal places this asset accepts (0–7). Omitted means the default for
+   * the code from `ASSET_DECIMAL_PLACES`, which is Stellar's 7-decimal max.
+   */
   decimals?: number;
 }
 
 export interface ExpenseFormSchemaOptions {
+  /** Current group roster; participant and payer ids must belong to it. */
   memberIds: readonly string[];
+  /** Assets this form can submit. Defaults to the app's configured choices. */
   supportedAssets?: readonly ExpenseFormAsset[];
 }
 
-export function createExpenseFormSchema({ memberIds, supportedAssets = SETTLEMENT_ASSETS, }: ExpenseFormSchemaOptions) {
+/**
+ * Apply group and asset configuration checks to the shared expense schema.
+ * Asset identity includes the issuer: a syntactically valid code alone does
+ * not establish that a custom trustline asset is the one selected by the app.
+ */
+export function createExpenseFormSchema({
+  memberIds,
+  supportedAssets = SETTLEMENT_ASSETS,
+}: ExpenseFormSchemaOptions) {
   const currentMembers = new Set(memberIds);
 
   return expenseFormSchema.superRefine((data, ctx) => {
@@ -266,6 +319,9 @@ export function createExpenseFormSchema({ memberIds, supportedAssets = SETTLEMEN
         });
       }
 
+      // Asset precision (#897): the base schema enforces Stellar's 7-decimal
+      // ceiling; an asset configured with fewer decimals narrows it here, for
+      // the total and for every custom share.
       const places = getAssetDecimalPlaces(selectedAsset.code, selectedAsset.decimals);
       const precisionMessage =
         places === 0
@@ -311,12 +367,26 @@ export function createExpenseFormSchema({ memberIds, supportedAssets = SETTLEMEN
   });
 }
 
+// ---------------------------------------------------------------------------
+// Split calculator form (issue #353)
+// ---------------------------------------------------------------------------
+
+/**
+ * One participant row in the split calculator. Both inputs are kept as the
+ * raw strings the user typed; only the field for the active mode is checked.
+ */
 export const splitAllocationSchema = z.object({
   userId: z.string().trim().min(1, "Participant is required"),
   amount: z.string(),
   percent: z.string(),
 });
 
+/**
+ * Validates the split calculator form used by React Hook Form. The expense
+ * total is part of the form values so the resolver can compare the rows
+ * against it; the sum checks reuse `calculateSplit`, which works in stroops
+ * and basis points so no rounding error can slip through.
+ */
 export const splitCalculatorSchema = z
   .object({
     totalAmount: z.string(),
@@ -377,6 +447,7 @@ export const splitCalculatorSchema = z
         path: ["allocations"],
         message: messageText,
       });
+      // Also attach explicit error metadata/badges support for custom split remainder or percentage sum mismatch
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["totalAmount"],
@@ -387,6 +458,10 @@ export const splitCalculatorSchema = z
 
 export type SplitCalculatorValues = z.infer<typeof splitCalculatorSchema>;
 
+/**
+ * Human copy for an unbalanced split, shared by the zod issue and the live
+ * warning banner so both always say the same thing. `null` when balanced.
+ */
 export function describeSplitImbalance(calc: SplitCalculation): string | null {
   if (calc.balance !== "under" && calc.balance !== "over") return null;
   if (calc.mode === "percentage") {

@@ -238,6 +238,7 @@ describe("persistence behaviour (#494)", () => {
     expect(Object.keys(JSON.parse(sessionEntry ?? "{}").state).sort()).toEqual([
       "lastAuthenticatedAt",
       "user",
+      "walletConnected",
     ]);
   });
 });

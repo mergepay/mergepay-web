@@ -18,7 +18,7 @@ function trackPageErrors(page: Page): string[] {
   page.on("pageerror", (error) => errors.push(error.message));
   return errors;
 }
-async function mockFreighter(page: any): Promise<void> {
+async function mockFreighter(page: Page): Promise<void> {
   await page.addInitScript(() => {
     (window as unknown as Record<string, unknown>)["freighter"] = true;
     window.addEventListener("message", (event) => {

@@ -110,7 +110,6 @@ export function GroupInviteModal({
       isOpen={open}
       onClose={onClose}
       title={groupName ? `Invite to ${groupName}` : "Invite with QR code"}
-      aria-label={groupName ? `Invite to ${groupName}` : "Invite with QR code"}
     >
       <div className="flex flex-col items-center gap-4" data-testid="group-invite-modal">
         <p className="text-center text-sm text-ink/70">

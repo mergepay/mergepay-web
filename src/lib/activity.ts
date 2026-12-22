@@ -6,6 +6,7 @@ import type {
   GroupDetail,
   Expense,
 } from "./types";
+import { memberRole } from "./group-utils";
 
 /**
  * Sorts activity events in descending order by timestamp (newest first).
@@ -120,7 +121,7 @@ export function synthesizeActivityEvents(
           displayName: m.user.displayName,
           avatarUrl: m.user.avatarUrl,
         },
-        description: `Joined the group as ${m.role}`,
+        description: `Joined the group as ${memberRole(m)}`,
         timestamp: m.joinedAt,
       });
     }

@@ -378,7 +378,9 @@ describe("AccessibleDialog (#635)", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeInTheDocument();
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(dialog).toHaveAttribute("aria-label", "Transfer Funds");
+    const labelledBy = dialog.getAttribute("aria-labelledby");
+    expect(labelledBy).toBeTruthy();
+    expect(document.getElementById(labelledBy!)).toHaveTextContent("Transfer Funds");
     expect(screen.getByText("Transfer Funds")).toBeInTheDocument();
   });
 

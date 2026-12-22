@@ -15,6 +15,8 @@ import {
   SkeletonBadge,
   SkeletonBoundary,
   SkeletonText,
+  TransactionHistorySkeleton,
+  TransactionRowSkeleton,
 } from "./skeleton";
 
 vi.mock("framer-motion", async (importOriginal) => {
@@ -91,6 +93,23 @@ describe("Domain skeletons", () => {
   it("renders the balance summary structure", () => {
     const { getByTestId } = render(<BalanceSummarySkeleton />);
     expect(getByTestId("balance-summary-skeleton")).toBeInTheDocument();
+  });
+
+  it("renders responsive transaction row skeletons without overflowing", () => {
+    const { container } = render(<TransactionRowSkeleton className="test-row" />);
+    const row = container.firstElementChild as HTMLElement;
+    expect(row.className).toContain("border-3");
+    expect(row.className).toContain("shadow-brutal-sm");
+    expect(row.className).toContain("flex-wrap");
+    expect(row.className).toContain("min-w-0");
+    expect(row.className).toContain("max-w-full");
+    expect(row).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("renders the requested number of recent transaction placeholders", () => {
+    const { getByTestId, getAllByRole } = render(<TransactionHistorySkeleton rows={4} />);
+    expect(getByTestId("transaction-history-skeleton")).toBeInTheDocument();
+    expect(getAllByRole("status").length).toBe(4);
   });
 
   it("renders the requested number of rows per variant including activity", () => {

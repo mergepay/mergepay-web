@@ -92,9 +92,7 @@ describe("AddExpenseDialog — rate limiting and request debouncing", () => {
     });
 
     const confirmButton = screen.getByTestId("add-expense-confirm");
-    await waitFor(() => {
-      expect(confirmButton).not.toBeDisabled();
-    });
+    expect(confirmButton).not.toBeDisabled();
 
     // Rapid successive clicks
     fireEvent.click(confirmButton);
@@ -104,5 +102,6 @@ describe("AddExpenseDialog — rate limiting and request debouncing", () => {
     await waitFor(() => {
       expect(mutateAsync).toHaveBeenCalledTimes(1);
     });
+    expect(confirmButton).toBeDisabled();
   });
 });
