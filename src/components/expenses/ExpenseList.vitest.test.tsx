@@ -40,7 +40,7 @@ const expenses = [
   expense("e3", "Groceries", { createdAt: "2026-06-01T12:00:00Z" }),
 ];
 
-const titles = () => within(screen.getByRole("list")).getAllByRole("listitem").map((li) => li.textContent);
+const titles = () => within(screen.getByRole("listbox")).getAllByRole("option").map((li) => li.textContent);
 
 describe("ExpenseList", () => {
   it("shows the no-expenses state when the group has none", () => {
