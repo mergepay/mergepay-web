@@ -81,6 +81,12 @@ import type {
   Role,
 } from "./types";
 import type { ExpensesPage } from "./expenses";
+import {
+  fetchWithRetry,
+  markRetriesExhausted,
+  warnPersistentFailure,
+  type FetchGiveUp,
+} from "./fetchWithRetry";
 
 // Re-export so existing consumers can keep importing the error types from
 // "@/lib/api" — the canonical definitions now live in ./errorHandler.
@@ -317,27 +323,43 @@ async function request<T>(
   }
 
   let res: Response;
+  // Set when fetchWithRetry spent every retry on a transient failure (#791).
+  const retry: { gaveUp: FetchGiveUp | null } = { gaveUp: null };
   try {
     // Browser calls go through the same-origin Next.js API proxy
     // (src/app/api/*), which forwards to the backend via API_URL.
     // A 401 on an authenticated call tries one token refresh, then ends
-    // the session if the retry is still unauthorized.
+    // the session if the retry is still unauthorized. A GET that fails
+    // transiently (dropped connection, 5xx, 408, 429) is retried with
+    // backoff first; writes are never repeated.
     res = await fetchWithSession(path, token, (activeToken) => {
       const nextHeaders = { ...headers };
       if (activeToken) nextHeaders.Authorization = `Bearer ${activeToken}`;
       else delete nextHeaders.Authorization;
-      return fetch(`/api${path}`, { ...options, headers: nextHeaders, body });
+      return fetchWithRetry(`/api${path}`, { ...options, headers: nextHeaders, body }, {
+        onGiveUp: (failure) => {
+          retry.gaveUp = failure;
+        },
+      });
     });
   } catch (err) {
     // fetch only rejects on network-level failures (offline, DNS, CORS)
     // or intentional aborts. Normalize and report centrally — every call
     // site gets the same "Network error" toast instead of a raw TypeError.
-    throw networkFailure(err, { silent: options.silent });
+    const failure = networkFailure(err, { silent: options.silent });
+    throw retry.gaveUp ? markRetriesExhausted(failure) : failure;
   }
 
   if (!res.ok) {
     const { code, message } = await parseErrorBody(res);
-    throw new ApiRequestError(res.status, code, message);
+    const error = new ApiRequestError(res.status, code, message);
+    if (retry.gaveUp) {
+      // The server kept failing through every retry: say so once, and stop
+      // React Query from retrying the same request again.
+      markRetriesExhausted(error);
+      if (!options.silent) warnPersistentFailure("mergepay", retry.gaveUp);
+    }
+    throw error;
   }
 
   if (res.status === 204) return undefined as T;
