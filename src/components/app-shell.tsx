@@ -251,11 +251,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               id="app-mobile-nav"
               role="dialog"
               aria-modal="true"
-              aria-label="Navigation menu"
+              aria-labelledby="app-mobile-nav-title"
               // The dialog is where focus lands, so it has to be focusable.
               tabIndex={-1}
               className="absolute inset-y-0 left-0 flex w-72 flex-col border-r-3 border-ink bg-paper outline-none"
             >
+              <h2 id="app-mobile-nav-title" className="sr-only">
+                Navigation menu
+              </h2>
               <button
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close navigation menu"
