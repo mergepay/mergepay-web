@@ -61,7 +61,12 @@ export function SkeletonButton({ className, ...props }: { className?: string } &
 
 export function CardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn("bg-cream border-3 border-ink rounded-2xl shadow-brutal p-5 space-y-3", className)}>
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading card"
+      className={cn("bg-cream border-3 border-ink rounded-2xl shadow-brutal p-5 space-y-3", className)}
+    >
       <Skeleton className="h-5 w-1/3" />
       <Skeleton className="h-4 w-2/3" />
       <Skeleton className="h-4 w-1/2" />
@@ -208,6 +213,52 @@ export function BalanceSummarySkeleton({ className }: { className?: string }) {
 
 export function ExpenseListSkeleton({ rows = 3 }: { rows?: number }) {
   return <ListSkeleton rows={rows} variant="expense" />;
+}
+
+export function TransactionRowSkeleton({ className }: { className?: string }) {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className={cn(
+        "flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-xl border-3 border-ink bg-cream p-4 shadow-brutal-sm",
+        className
+      )}
+    >
+      <span className="sr-only">Loading transactions…</span>
+      <div aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-3">
+        <Skeleton className="h-9 w-9 shrink-0 rounded-lg border-2 border-ink" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <Skeleton className="h-4 w-2/3 max-w-[14rem]" />
+          <Skeleton className="h-3 w-1/2 max-w-[10rem]" />
+        </div>
+      </div>
+      <div aria-hidden="true" className="flex items-center gap-2">
+        <Skeleton className="h-5 w-20" />
+        <Skeleton className="hidden h-4 w-16 sm:block" />
+      </div>
+    </div>
+  );
+}
+
+export function TransactionHistorySkeleton({
+  rows = 3,
+  className,
+}: {
+  rows?: number;
+  className?: string;
+}) {
+  return (
+    <div
+      data-testid="transaction-history-skeleton"
+      aria-busy="true"
+      className={cn("space-y-3", className)}
+    >
+      {Array.from({ length: rows }).map((_, i) => (
+        <TransactionRowSkeleton key={i} />
+      ))}
+    </div>
+  );
 }
 
 export function BalanceListSkeleton({ rows = 3 }: { rows?: number }) {

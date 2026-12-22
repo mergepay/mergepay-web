@@ -339,4 +339,22 @@ describe("filterHistoryRows combined filters (issue #314)", () => {
     const pendingXlm = filterHistoryRows(rows, { assetCode: "XLM", status: "pending" });
     assert.deepEqual(pendingXlm, []);
   });
+
+  it("returns an empty list when asset and date range match nothing (#824)", () => {
+    const rows = [expenseRow, settlementRow];
+    // Nothing in the fixture uses USDC on 2024-03-02.
+    const none = filterHistoryRows(rows, {
+      assetCode: "USDC",
+      fromDate: "2024-03-02",
+      toDate: "2024-03-02",
+    });
+    assert.deepEqual(none, []);
+
+    // A reversed range must also yield an empty list rather than everything.
+    const reversed = filterHistoryRows(rows, {
+      fromDate: "2024-03-05",
+      toDate: "2024-03-01",
+    });
+    assert.deepEqual(reversed, []);
+  });
 });

@@ -16,6 +16,10 @@ describe("Dialog accessibility and keyboard navigation (#1010, #1016)", () => {
     const labelledBy = dialog.getAttribute("aria-labelledby");
     expect(labelledBy).toBeTruthy();
     expect(document.getElementById(labelledBy!)).toHaveTextContent("Split Expense");
+    expect(dialog).not.toHaveAttribute("aria-label");
+    const describedBy = dialog.getAttribute("aria-describedby");
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy!)).toHaveTextContent("Enter split details");
 
     const closeBtn = screen.getByRole("button", { name: "Close Split Expense" });
     expect(closeBtn.className).toContain("focus-visible:ring-2");

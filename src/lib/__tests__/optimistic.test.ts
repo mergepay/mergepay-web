@@ -79,9 +79,11 @@ describe("shareAmountForRequest", () => {
     assert.equal(shareAmountForRequest(request(), 1), "50");
   });
 
-  it("rounds the equal split to 7 decimal places", () => {
+  it("distributes the equal-split remainder to the first participants", () => {
     const r = request({ amount: "10", shares: [{ userId: "a" }, { userId: "b" }, { userId: "c" }] });
-    assert.equal(shareAmountForRequest(r, 0), "3.3333333");
+    assert.equal(shareAmountForRequest(r, 0), "3.3333334");
+    assert.equal(shareAmountForRequest(r, 1), "3.3333333");
+    assert.equal(shareAmountForRequest(r, 2), "3.3333333");
   });
 
   it("uses the explicit amount for a custom split", () => {

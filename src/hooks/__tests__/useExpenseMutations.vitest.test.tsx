@@ -257,7 +257,12 @@ describe("useConfirmSettlement — optimistic balance feedback", () => {
     });
 
     expect(client.getQueryData<BalancesResponse>(qk.balances("grp-1"))?.balances.map((row) => row.net)).toEqual(["-10", "10"]);
-    expect(sonner.toast.error).toHaveBeenCalledWith("Settlement submission failed. Balances were restored.");
+    // One settlement-failure toast, the same one the dialogs raise, instead of
+    // a second id-less toast stacked beside the dialog's (#766).
+    expect(sonner.toast.error).toHaveBeenCalledWith(
+      "Settlement failed",
+      expect.objectContaining({ id: "settlement-failure", description: "API unavailable" })
+    );
   });
 });
 

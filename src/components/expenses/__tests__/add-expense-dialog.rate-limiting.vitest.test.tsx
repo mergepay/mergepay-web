@@ -102,5 +102,6 @@ describe("AddExpenseDialog — rate limiting and request debouncing", () => {
     await waitFor(() => {
       expect(mutateAsync).toHaveBeenCalledTimes(1);
     });
+    expect(confirmButton).toBeDisabled();
   });
 });

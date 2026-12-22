@@ -50,11 +50,21 @@ export function WalletErrorFallback({ error, onRetry, onReload, className = "" }
 
         {error && (
           <div className="rounded-lg border-2 border-ink bg-white p-2.5 font-mono text-xs text-ink/90">
-            {error.message}
+            {process.env.NODE_ENV === "production"
+              ? "Details were logged for support."
+              : error.message}
           </div>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          <a
+            href="https://www.freighter.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center rounded-lg border-2 border-ink bg-white px-3 py-1.5 text-xs font-bold text-ink shadow-brutal-sm hover:bg-cream"
+          >
+            Install / Unlock Freighter
+          </a>
           <Button onClick={reload} variant="outline" size="sm">
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
             Reload page
@@ -93,8 +103,7 @@ export class WalletErrorBoundary extends Component<WalletErrorBoundaryProps, Wal
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    // Structured and production-silent, like the wallet/ boundary: a wallet
-    // failure stack can name an account or a signing payload.
+    // Structured helper: silent in production, never dumps raw stacks (#1029).
     logRenderError(error, { componentStack: errorInfo.componentStack });
   }
 

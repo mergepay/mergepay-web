@@ -20,10 +20,19 @@ import { GroupQRCode } from "./GroupQRCode";
 import { GroupInviteModal } from "./GroupInviteModal";
 import {
   useArchiveGroup,
+  useBalances,
+  useExpenses,
   useLeaveGroup,
   useUpdateMemberRole,
   useRemoveMember,
 } from "@/lib/queries";
+import {
+  canManageMembers,
+  describeOutstanding,
+  isLastAdmin,
+  memberOutstanding,
+  memberRole,
+} from "@/lib/group-utils";
 import { handleApiError } from "@/lib/errorHandler";
 import { Timestamp } from "@/components/timestamp";
 import type { GroupDetail, Role } from "@/lib/types";
@@ -38,7 +47,7 @@ const ROLES: Role[] = ["admin", "member", "viewer"];
 
 /** Which confirmation is open. Replaces the old blocking `window.confirm()` calls. */
 type PendingConfirm =
-  | { kind: "remove"; memberId: string; memberName: string }
+  | { kind: "remove"; memberId: string; memberName: string; outstanding: string | null }
   | { kind: "leave" }
   | { kind: "archive" }
   | null;
@@ -57,7 +66,16 @@ export function MembersPanel({
   const leave = useLeaveGroup(detail.group.id);
   const updateRole = useUpdateMemberRole(detail.group.id);
   const removeMember = useRemoveMember(detail.group.id);
-  const isAdmin = detail.yourRole === "admin";
+  // Already loaded by the group page; read from the same cache entries to
+  // warn before removing someone with money still outstanding (#778).
+  const balances = useBalances(detail.group.id);
+  const expenses = useExpenses(detail.group.id);
+  const viewer = detail.members.find((m) => m.userId === currentUserId);
+  // Both the server's view of your role and the roster must say admin, so a
+  // stale or partial payload shows the read-only list rather than actions
+  // the API would refuse.
+  const isAdmin =
+    detail.yourRole === "admin" && canManageMembers(detail, viewer?.user.stellarPublicKey);
   const [pending, setPending] = useState<PendingConfirm>(null);
   // Polite live region: screen readers hear the outcome of role and removal
   // actions even when the visual toast is missed or focus is elsewhere.
@@ -83,6 +101,36 @@ export function MembersPanel({
     }
   }
 
+  /** Refuse an action that would leave the group with no admin. */
+  function refuseLastAdmin(action: string) {
+    toast.error("A group needs at least one admin", {
+      description: `Make another member an admin before you ${action}.`,
+    });
+    announce(`Cannot ${action}: the group needs at least one admin`);
+  }
+
+  function requestLeave() {
+    // The last admin leaving would strand everyone else in a group nobody
+    // can manage. Leaving as the only member is fine.
+    if (viewer && isLastAdmin(detail, viewer.id) && detail.members.length > 1) {
+      refuseLastAdmin("leave");
+      return;
+    }
+    setPending({ kind: "leave" });
+  }
+
+  function requestRemove(memberId: string, memberUserId: string, memberName: string) {
+    if (isLastAdmin(detail, memberId)) {
+      refuseLastAdmin(`remove ${memberName}`);
+      return;
+    }
+    const outstanding = describeOutstanding(
+      memberName,
+      memberOutstanding(memberUserId, balances.data?.balances, expenses.data?.expenses)
+    );
+    setPending({ kind: "remove", memberId, memberName, outstanding });
+  }
+
   async function handleLeave() {
     try {
       await leave.mutateAsync();
@@ -95,12 +143,16 @@ export function MembersPanel({
   }
 
   async function handleRoleChange(memberId: string, memberName: string, newRole: Role) {
+    if (newRole !== "admin" && isLastAdmin(detail, memberId)) {
+      refuseLastAdmin(`change ${memberName}'s role`);
+      return;
+    }
     try {
       await updateRole.mutateAsync({ memberId, role: newRole });
       toast.success(`Role updated to ${newRole}`);
       announce(`${memberName} is now ${ROLE_LABELS[newRole]}`);
-    } catch (e) {
-      handleApiError(e, "Could not update member role");
+    } catch {
+      // The mutation already rolled the role back and said why in a toast.
       announce(`Could not change the role for ${memberName}`);
     }
   }
@@ -189,11 +241,11 @@ export function MembersPanel({
                       <button
                         type="button"
                         {...props}
-                        aria-label={`Manage ${m.user.displayName}, role ${ROLE_LABELS[m.role]}`}
+                        aria-label={`Manage ${m.user.displayName}, role ${ROLE_LABELS[memberRole(m)]}`}
                         data-testid={`member-actions-${m.id}`}
                         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border-2 border-ink bg-paper px-3 py-1 text-xs font-bold shadow-brutal-sm transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-grape/40 hover:bg-cream"
                       >
-                        {ROLE_LABELS[m.role]}
+                        {ROLE_LABELS[memberRole(m)]}
                         <ChevronDown
                           className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`}
                           aria-hidden="true"
@@ -211,7 +263,7 @@ export function MembersPanel({
                       {ROLES.map((role) => (
                         <DropdownMenuRadioItem
                           key={role}
-                          checked={m.role === role}
+                          checked={memberRole(m) === role}
                           onSelect={() => handleRoleChange(m.id, m.user.displayName, role)}
                           textValue={ROLE_LABELS[role]}
                         >
@@ -222,9 +274,7 @@ export function MembersPanel({
                     <div role="separator" className="my-1 border-t-2 border-ink/20" />
                     <DropdownMenuItem
                       textValue="Remove from group"
-                      onSelect={() =>
-                        setPending({ kind: "remove", memberId: m.id, memberName: m.user.displayName })
-                      }
+                      onSelect={() => requestRemove(m.id, m.userId, m.user.displayName)}
                       className="text-cherry"
                     >
                       <UserMinus className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -233,9 +283,9 @@ export function MembersPanel({
                   </DropdownMenu>
                 ) : (
                   <>
-                    {m.role === "admin" && <Badge tone="grape">Admin</Badge>}
-                    {m.role === "member" && <Badge tone="paper">Member</Badge>}
-                    {m.role === "viewer" && <Badge tone="butter">Viewer</Badge>}
+                    {memberRole(m) === "admin" && <Badge tone="grape">Admin</Badge>}
+                    {memberRole(m) === "member" && <Badge tone="paper">Member</Badge>}
+                    {memberRole(m) === "viewer" && <Badge tone="butter">Viewer</Badge>}
                   </>
                 )}
               </div>
@@ -289,7 +339,7 @@ export function MembersPanel({
             <Archive className="h-4 w-4" /> Archive group
           </Button>
         )}
-        <Button variant="danger" onClick={() => setPending({ kind: "leave" })} loading={leave.isPending}>
+        <Button variant="danger" onClick={requestLeave} loading={leave.isPending}>
           <LogOut className="h-4 w-4" /> Leave group
         </Button>
       </div>
@@ -317,7 +367,8 @@ export function MembersPanel({
         }
         description={
           pending?.kind === "remove"
-            ? `Remove ${pending.memberName} from ${detail.group.name}? They lose access to the group's expenses and balances.`
+            ? `Remove ${pending.memberName} from ${detail.group.name}? They lose access to the group's expenses and balances.` +
+              (pending.outstanding ? ` Warning: ${pending.outstanding}` : "")
             : pending?.kind === "archive"
               ? "Archive this group? Members keep read access to the ledger."
               : `Leave ${detail.group.name}? You'll need a new invite to rejoin.`

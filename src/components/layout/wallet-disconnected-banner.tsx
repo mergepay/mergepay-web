@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { WalletError } from "@/lib/stellar";
+import { showWalletErrorToast } from "@/lib/walletToasts";
 import { toast } from "sonner";
 import { Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useWalletConnectionMonitor } from "@/hooks/useWalletConnectionMonitor";
 import { useWalletStore } from "@/lib/wallet-store";
-import { WalletError } from "@/lib/stellar";
-import { showWalletErrorToast } from "@/lib/walletToasts";
 import { handleApiError } from "@/lib/errorHandler";
 
 /**
@@ -24,7 +23,6 @@ import { handleApiError } from "@/lib/errorHandler";
  */
 export function WalletDisconnectedBanner() {
   const { token, login } = useAuth();
-  const queryClient = useQueryClient();
   const [reconnecting, setReconnecting] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -41,10 +39,9 @@ export function WalletDisconnectedBanner() {
       // The full SEP-10 login sequence (challenge → sign → verify), the
       // same flow used for the initial sign-in.
       await login();
+      // Dismiss the banner now rather than on the monitor's next poll;
+      // login() has already refreshed every query.
       useWalletStore.getState().setConnected(true);
-      // login() invalidates every query; this makes the refresh explicit
-      // so banner dismissal and fresh data always arrive together.
-      await queryClient.invalidateQueries();
       toast.success("Wallet reconnected");
     } catch (e) {
       // `login()` rethrows and leaves display to its caller (see
@@ -71,7 +68,7 @@ export function WalletDisconnectedBanner() {
         <Wallet className="h-4 w-4 shrink-0" />
         {failed
           ? "Reconnect failed. Unlock Freighter, then try again."
-          : "Wallet disconnected. Please reconnect."}
+          : "Couldn’t confirm your wallet. Check Freighter and reconnect."}
       </p>
       <Button size="sm" onClick={reconnect} loading={reconnecting} data-testid="wallet-reconnect">
         {failed ? "Try again" : "Reconnect"}

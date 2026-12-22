@@ -7,7 +7,8 @@ import {
   decideSessionRestore,
   type SessionRestoreAction,
 } from "../lib/walletSession";
-import { probeWallet } from "../lib/stellar";
+import { NETWORK_PASSPHRASE } from "../lib/constants";
+import { probeWallet, withTimeout } from "../lib/stellar";
 import { toast } from "sonner";
 
 /** Public key the in-memory bearer token belongs to, or `null` when there is none. */
@@ -40,28 +41,22 @@ function applyRestoreAction(action: SessionRestoreAction): void {
       return;
 
     case "restore":
-      // A live token already covers the persisted identity.
-      wallet.setConnected(true);
-      setRestoreStatus("settled");
-      return;
-
     case "reauthenticate":
-      // Same wallet, expired token: show the identity and let the app's
-      // authorised requests send the user back to /login for one click.
-      wallet.setConnected(true);
+      // A verified wallet is independent of whether SEP-10 is still needed.
+      wallet.setConnected(true, useAuth.getState().user?.stellarPublicKey);
       setRestoreStatus("settled");
       return;
 
     case "expired":
       toast.info("Session expired. Please sign in again.");
       forgetWallet();
-      wallet.setConnected(false);
+      wallet.setConnected(null);
       return;
 
     case "account_changed":
       toast.error("Freighter account switched. Please sign in again.");
       forgetWallet();
-      wallet.setConnected(false);
+      wallet.setConnected(null);
       return;
 
     case "wait":
@@ -78,29 +73,36 @@ function applyRestoreAction(action: SessionRestoreAction): void {
   }
 }
 
-let restorePromise: Promise<void> | null = null;
-
 async function runRestore(): Promise<void> {
-  useAuth.getState().setRestoreStatus("checking");
+  const auth = useAuth.getState();
+  auth.setRestoreStatus("checking");
+  const persisted = getPersistedSession();
+  const current = () => useAuth.getState().restoreStatus === "checking" &&
+    useAuth.getState().user === auth.user;
   try {
-    const persisted = getPersistedSession();
-    // Without a persisted identity there is nothing to ask the wallet about.
-    const wallet = persisted
-      ? await probeWallet()
-      : { status: "resolved" as const, publicKey: null };
-
-    applyRestoreAction(
-      decideSessionRestore({
-        persisted,
-        wallet,
-        tokenPublicKey: tokenPublicKey(),
-      })
-    );
-  } catch (err) {
-    console.error("Session restore failed:", err);
-    useAuth.getState().setRestoreStatus("settled");
-  } finally {
-    restorePromise = null;
+    await useWalletStore.persist.rehydrate();
+    if (!current()) return;
+    const cached = useWalletStore.getState();
+    if (!persisted) {
+      cached.setConnected(null);
+      applyRestoreAction("none");
+      return;
+    }
+    if (cached.publicKey && cached.publicKey !== persisted.publicKey) {
+      cached.setConnected(null);
+    }
+    const wallet = await withTimeout(probeWallet(), 5000);
+    if (!current()) return;
+    const action = decideSessionRestore({ persisted, wallet, tokenPublicKey: tokenPublicKey() });
+    if (action === "reauthenticate" && wallet.networkPassphrase !== NETWORK_PASSPHRASE) {
+      cached.setConnected(false);
+      auth.setRestoreStatus("settled");
+      toast.warning("Check your Stellar network in Freighter before signing in.");
+      return;
+    }
+    applyRestoreAction(action);
+  } catch {
+    if (current()) applyRestoreAction("await_wallet");
   }
 }
 
@@ -119,9 +121,7 @@ export function useSessionRestore() {
     if (restoreStatus !== "idle") return;
     if (useAuth.getState().restoreStatus !== "idle") return;
 
-    if (!restorePromise) {
-      restorePromise = runRestore();
-    }
+    void runRestore();
   }, [restoreStatus]);
 
   // Stable across renders: the app layout calls this from an effect, and a
