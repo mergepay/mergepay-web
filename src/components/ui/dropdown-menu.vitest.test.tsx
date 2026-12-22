@@ -141,6 +141,16 @@ describe("DropdownMenu keyboard", () => {
     expect(trigger()).toHaveAttribute("aria-expanded", "false");
   });
 
+  it.each(["Enter", " "])("%j selects the focused menu item", (key) => {
+    const onSelect = vi.fn();
+    render(<Menu onSelect={onSelect} />);
+    fireEvent.click(trigger());
+    fireEvent.keyDown(items()[0], { key });
+    expect(onSelect).toHaveBeenCalledWith("Promote");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger()).toHaveFocus();
+  });
+
   it("Tab closes the menu without trapping focus", () => {
     render(<Menu />);
     fireEvent.click(trigger());
