@@ -10,18 +10,33 @@
  * explicit empty state with a way back.
  */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useCallback, type ReactNode } from "react";
 import { Receipt, SearchX } from "lucide-react";
 import { Card, CardContent } from "../ui/card";
 import { EmptyState } from "../ui/EmptyState";
 import { Button } from "../ui/button";
-import { Money } from "../amount";
+import { formatMoney } from "@/lib/format";
+import { MonospaceAmount } from "@/components/ui/MonospaceAmount";
 import { ExpenseFilterBar, type ActivityFilters } from "./ExpenseFilterBar";
 import { countActiveExpenseFilters, filterExpenses, type ExpenseFilterValues } from "@/lib/expenseFilters";
 import { formatTimestamp } from "@/lib/datetime";
 import type { Expense } from "@/lib/types";
 
 import { SkeletonBoundary, ExpenseListSkeleton } from "../ui/skeleton";
+
+function useExpenseNavigation(expenses: Expense[]) {
+  const [focusedIndex, setFocusedIndex] = useState(-1);
+  const length = expenses.length;
+
+  const navigate = useCallback((delta: number) => {
+    const newIndex = focusedIndex + delta;
+    if (newIndex >= 0 && newIndex < length) {
+      setFocusedIndex(newIndex);
+    }
+  }, [focusedIndex, length]);
+
+  return { focusedIndex, navigate, setFocusedIndex };
+}
 
 export interface ExpenseListProps {
   expenses: Expense[];
@@ -37,6 +52,7 @@ export interface ExpenseListProps {
 }
 
 function DefaultExpenseRow({ expense }: { expense: Expense }) {
+  const formatted = formatMoney(expense.amount, expense.assetCode);
   return (
     <Card>
       <CardContent className="flex items-center justify-between gap-3 p-4">
@@ -44,8 +60,8 @@ function DefaultExpenseRow({ expense }: { expense: Expense }) {
           <p className="truncate text-sm font-bold text-ink">{expense.title}</p>
           <p className="text-xs text-ink/60">{formatTimestamp(expense.createdAt)}</p>
         </div>
-        <div className="shrink-0 text-right font-mono font-bold">
-          <Money value={expense.amount} assetCode={expense.assetCode} assetIssuer={expense.assetIssuer} />
+        <div className="shrink-0 text-right">
+          <MonospaceAmount value={formatted} />
         </div>
       </CardContent>
     </Card>
@@ -72,6 +88,31 @@ export function ExpenseList({
   const visible = useMemo(() => filterExpenses(all, filters), [all, filters]);
   const assetCodes = useMemo(() => [...new Set(all.map((e) => e.assetCode))].sort(), [all]);
   const filtering = countActiveExpenseFilters(filters) > 0;
+  const { focusedIndex, navigate, setFocusedIndex } = useExpenseNavigation(all);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      switch (e.key) {
+        case "ArrowDown":
+          e.preventDefault();
+          navigate(1);
+          break;
+        case "ArrowUp":
+          e.preventDefault();
+          navigate(-1);
+          break;
+        case "Home":
+          e.preventDefault();
+          setFocusedIndex(0);
+          break;
+        case "End":
+          e.preventDefault();
+          setFocusedIndex(all.length - 1);
+          break;
+      }
+    },
+    [navigate, setFocusedIndex, all.length]
+  );
 
   if (all.length === 0 && !isPending) {
     return (
@@ -85,7 +126,7 @@ export function ExpenseList({
   }
 
   return (
-    <div className={`space-y-3 ${className}`}>
+    <div className={`space-y-3 ${className}`} onKeyDown={handleKeyDown}>
       {!hideFilterBar && (
         <ExpenseFilterBar
           value={filters as ActivityFilters}
@@ -119,9 +160,27 @@ export function ExpenseList({
             }
           />
         ) : (
-          <ul className="space-y-3">
-            {visible.map((expense) => (
-              <li key={expense.id}>{renderExpense ? renderExpense(expense) : <DefaultExpenseRow expense={expense} />}</li>
+          <ul
+            role="listbox"
+            aria-multiselectable="false"
+            className="space-y-3"
+            tabIndex={0}
+          >
+            {visible.map((expense, i) => (
+              <li
+                key={expense.id}
+                role="option"
+                aria-selected={focusedIndex === i ? "true" : "false"}
+                tabIndex={focusedIndex === i ? 0 : -1}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    navigate(e.key === "ArrowDown" ? 1 : -1);
+                  }
+                }}
+              >
+                {renderExpense ? renderExpense(expense) : <DefaultExpenseRow expense={expense} />}
+              </li>
             ))}
           </ul>
         )}
