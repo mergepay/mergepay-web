@@ -35,6 +35,7 @@ import { handleApiError } from "@/lib/errorHandler";
 import { showWalletErrorToast } from "@/lib/walletToasts";
 import { inviteJoinPath } from "@/lib/inviteLink";
 import { WalletWarningDialog } from "@/components/wallet/WalletWarningDialog";
+import { useShortcut } from "@/hooks/useShortcut";
 
 /**
  * After auth, jump to a parked invite link if one exists, else the
@@ -172,6 +173,13 @@ export default function LoginPage() {
     }
   }
 
+  // "W" — connect Freighter (#927). Does nothing while the session is being
+  // restored or a connection is already in flight, matching the button.
+  useShortcut("wallet-login", () => {
+    if (restoring || loading || authLoading) return;
+    void handleConnect();
+  });
+
   return (
     <div className="grid min-h-screen md:grid-cols-2">
       {/* left: brand panel */}
@@ -255,6 +263,7 @@ export default function LoginPage() {
                 size="lg"
                 onClick={handleConnect}
                 disabled={loading || authLoading}
+                aria-keyshortcuts="W"
                 data-testid="login-connect"
               >
                 {loading || authLoading ? (

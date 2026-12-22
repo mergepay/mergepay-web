@@ -42,6 +42,7 @@ import {
   type SplitCalculatorValues,
 } from "@/lib/validations/expense";
 import type { ExpenseShareInput } from "@/lib/types";
+import { gridCell, gridCellFocusClass, useRovingGrid } from "@/hooks/useRovingGrid";
 
 export interface SplitCalculatorParticipant {
   userId: string;
@@ -152,6 +153,7 @@ export function SplitCalculator({
   const calc = useMemo(() => calculateSplit(mode, totalAmount, rows), [mode, totalAmount, rows]);
   const imbalance = describeSplitImbalance(calc);
   const imbalanceId = useId();
+  const { gridProps } = useRovingGrid<HTMLDivElement>();
 
   // Report upward whenever the effective split changes.
   const onChangeRef = useRef(onChange);
@@ -231,7 +233,26 @@ export function SplitCalculator({
           Select at least one participant to split this expense.
         </p>
       ) : (
-        <ul className="space-y-2">
+        // Participant rows as an ARIA data grid (#806): one tab stop, then the
+        // arrow keys move between name, amount/percent and computed share.
+        // Inside an amount field ←/→ move the caret and only leave the field
+        // from its first/last character; ↑/↓ go straight to the next row.
+        <div
+          role="grid"
+          aria-label="Split between participants"
+          aria-rowcount={fields.length + 1}
+          aria-colcount={mode === "equal" ? 2 : 3}
+          data-testid="split-grid"
+          className="space-y-2"
+          {...gridProps}
+        >
+          <div role="row" aria-rowindex={1} className="sr-only">
+            <span role="columnheader">Participant</span>
+            {mode !== "equal" && (
+              <span role="columnheader">{mode === "custom" ? `Amount (${assetCode})` : "Percent"}</span>
+            )}
+            <span role="columnheader">{mode === "custom" ? "Percent of total" : "Share"}</span>
+          </div>
           {fields.map((field, i) => {
             const participant = participants.find((p) => p.userId === field.userId);
             const name = participant?.displayName ?? field.userId;
@@ -239,20 +260,27 @@ export function SplitCalculator({
             const error = rowError(i);
             const inputId = `split-${mode}-${field.userId}`;
             return (
-              <li
+              <div
                 key={field.key}
+                role="row"
+                aria-rowindex={i + 2}
                 className={cn(
                   "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl border-2 border-ink bg-cream p-3",
                   mode !== "equal" && "sm:grid-cols-[minmax(0,1fr)_9rem_auto]"
                 )}
               >
-                <label htmlFor={mode === "equal" ? undefined : inputId} className="min-w-0 truncate text-sm font-bold">
-                  {name}
-                </label>
+                <span
+                  role="gridcell"
+                  {...gridCell}
+                  className={cn("min-w-0 truncate rounded-md text-sm font-bold", gridCellFocusClass)}
+                >
+                  <label htmlFor={mode === "equal" ? undefined : inputId}>{name}</label>
+                </span>
 
                 {mode !== "equal" && (
-                  <div className="relative col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto">
+                  <div role="gridcell" className="relative col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto">
                     <Input
+                      {...gridCell}
                       id={inputId}
                       inputMode="decimal"
                       autoComplete="off"
@@ -283,13 +311,23 @@ export function SplitCalculator({
                         },
                       })}
                     />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-display text-[10px] uppercase tracking-widest text-ink/60">
+                    <span className="pointer-events-none absolute right-3 top-[1.15rem] -translate-y-1/2 font-display text-[10px] uppercase tracking-widest text-ink/60">
                       {mode === "custom" ? assetCode : "%"}
                     </span>
+                    {error && (
+                      <p id={`${inputId}-error`} className="mt-1 text-xs font-bold text-flamingo" role="alert">
+                        {error}
+                      </p>
+                    )}
                   </div>
                 )}
 
-                <span className="text-right font-mono text-xs text-ink/70" data-testid={`split-share-${field.userId}`}>
+                <span
+                  role="gridcell"
+                  {...gridCell}
+                  className={cn("rounded-md text-right font-mono text-xs text-ink/70", gridCellFocusClass)}
+                  data-testid={`split-share-${field.userId}`}
+                >
                   {mode === "custom"
                     ? row?.basisPoints != null
                       ? `${formatBasisPoints(row.basisPoints)}%`
@@ -299,15 +337,10 @@ export function SplitCalculator({
                       : "—"}
                 </span>
 
-                {error && (
-                  <p id={`${inputId}-error`} className="col-span-full text-xs font-bold text-flamingo" role="alert">
-                    {error}
-                  </p>
-                )}
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </div>
       )}
 
       <SplitStatus calc={calc} imbalance={imbalance} imbalanceId={imbalanceId} assetCode={assetCode} />
