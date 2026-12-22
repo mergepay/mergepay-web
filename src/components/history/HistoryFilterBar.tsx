@@ -4,6 +4,8 @@ import { Search, X, FilterX } from "lucide-react";
 import { Input, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useShortcut } from "@/hooks/useShortcut";
+import { focusFirstSearchField } from "@/lib/keyboardShortcuts";
 import { SETTLEMENT_ASSETS } from "@/lib/constants";
 import type { HistoryFilters } from "@/lib/historyFilter";
 
@@ -31,6 +33,8 @@ function countActive(filters: HistoryFilters): number {
  */
 export function HistoryFilterBar({ value, onChange }: HistoryFilterBarProps) {
   const activeCount = countActive(value);
+  // "/" focuses the page's first search box (#927).
+  useShortcut("focus-search", focusFirstSearchField);
 
   const assetCodes = useMemoAssetOptions();
 
@@ -60,6 +64,8 @@ export function HistoryFilterBar({ value, onChange }: HistoryFilterBarProps) {
             aria-hidden="true"
           />
           <Input
+            data-shortcut-search=""
+            aria-keyshortcuts="/"
             aria-label="Search history"
             placeholder="Search title, memo, person, or address…"
             className="pl-10 pr-10"

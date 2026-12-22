@@ -13,6 +13,7 @@ import {
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE, HORIZON_URL } from "@/lib/constants";
+import { fetchHorizon } from "@/lib/fetchWithRetry";
 import { signXdr, submitSignedXdr, WalletError } from "@/lib/stellar";
 
 export interface AccountBalanceItem {
@@ -145,7 +146,7 @@ export async function prepareChangeTrustXdr(
   issuer: string,
   limit?: string
 ): Promise<string> {
-  const response = await fetch(
+  const response = await fetchHorizon(
     `${HORIZON_URL}/accounts/${encodeURIComponent(publicKey)}`
   );
   if (!response.ok) {

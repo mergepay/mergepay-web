@@ -26,6 +26,7 @@ export interface PersistedWalletSession {
   publicKey: string;
   /** ISO timestamp of the last successful authentication. */
   lastAuthenticatedAt: string | null;
+  walletConnected?: boolean | null;
 }
 
 /** What the wallet extension currently reports. Never includes secrets. */
@@ -143,4 +144,66 @@ export function shouldPurgeAccountData(
 ): boolean {
   if (!previousPublicKey) return false;
   return previousPublicKey !== nextPublicKey;
+}
+
+export type WalletSessionNoticeKind = "none" | "reconnecting" | "expired";
+
+export interface WalletSessionNoticeInput {
+  restoreStatus: "idle" | "checking" | "settled";
+  hasPersistedSession: boolean;
+  sessionExpired: boolean;
+  persistedWalletConnected: boolean | null;
+  liveWalletConnected: boolean | null;
+  walletError: { code: string; message: string } | null;
+}
+
+export interface WalletSessionNotice {
+  kind: WalletSessionNoticeKind;
+  label: string;
+  description: string;
+}
+
+export function walletSessionNotice(
+  input: WalletSessionNoticeInput
+): WalletSessionNotice | null {
+  if (input.sessionExpired) {
+    return {
+      kind: "expired",
+      label: "Session expired",
+      description: "Sign in again with Freighter to continue.",
+    };
+  }
+
+  if (input.restoreStatus === "checking" && input.hasPersistedSession) {
+    return {
+      kind: "reconnecting",
+      label: "Reconnecting wallet…",
+      description: "Checking that Freighter is still connected to this account.",
+    };
+  }
+
+  if (
+    input.persistedWalletConnected === true &&
+    input.liveWalletConnected === false
+  ) {
+    return {
+      kind: "expired",
+      label: "Wallet session expired",
+      description: "Reconnect Freighter to continue.",
+    };
+  }
+
+  if (
+    input.walletError &&
+    (input.walletError.code === "not_installed" ||
+      input.walletError.code === "locked")
+  ) {
+    return {
+      kind: "expired",
+      label: "Wallet unavailable",
+      description: input.walletError.message,
+    };
+  }
+
+  return null;
 }

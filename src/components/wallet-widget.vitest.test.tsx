@@ -6,6 +6,9 @@ import {
   UserRejectedError,
   WalletLockedError,
 } from "@/lib/stellar";
+import { useAuth } from "@/lib/auth-store";
+import { useWalletStore } from "@/lib/wallet-store";
+import type { User } from "@/lib/types";
 
 /** Render the widget with a sonner <Toaster /> so toasts are queryable. */
 function renderWidget(ui: React.ReactElement) {
@@ -81,12 +84,28 @@ const USDC_ASSET = {
   hasTrustline: true,
 };
 
+const SESSION_USER: User = {
+  id: "u1",
+  stellarPublicKey: "GABCSESSIONACCOUNT00000000000000000000000000000000000",
+  displayName: "Ada",
+  avatarUrl: null,
+  createdAt: "2026-01-01T00:00:00.000Z",
+};
+
 describe("WalletWidget", () => {
   afterEach(() => {
     vi.clearAllMocks();
     walletStatus.kind = "connected";
     walletStatus.address =
       "GBDIT4GPLGXKTQH2O2UYV7XKZPFT2OQ3GQ3H4J6B7Y5XGQY3UHMDXQK7A";
+    useAuth.setState({
+      user: null,
+      restoreStatus: "idle",
+      sessionExpired: false,
+      walletError: null,
+      walletConnected: null,
+    });
+    useWalletStore.setState({ isConnected: null });
   });
 
   it("renders the fallback state when Freighter is unavailable", () => {
@@ -204,6 +223,24 @@ describe("WalletWidget", () => {
     expect(
       await screen.findByText(/your freighter wallet is locked/i)
     ).toBeInTheDocument();
+  });
+
+  it("shows a reconnect notice while a persisted wallet session is verified (#1056)", () => {
+    useAuth.setState({ user: SESSION_USER, restoreStatus: "checking" });
+    renderWidget(<WalletWidget />);
+    expect(screen.getByText(/reconnecting wallet/i)).toBeInTheDocument();
+  });
+
+  it("shows an expired notice when the saved wallet is no longer connected (#1056)", () => {
+    stellarMock.getWalletAssets.mockResolvedValue([]);
+    useAuth.setState({
+      user: SESSION_USER,
+      restoreStatus: "settled",
+      walletConnected: true,
+    });
+    useWalletStore.setState({ isConnected: false });
+    renderWidget(<WalletWidget />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/wallet session expired/i);
   });
 
   it("renders a neobrutalist alert banner when status is network_mismatch (#711)", async () => {

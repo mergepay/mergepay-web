@@ -201,4 +201,22 @@ describe("ExportGroupStatementButton (#377)", () => {
     // The on-chain memo receipt format is preserved verbatim.
     expect(csv).toContain("MP:DINNER");
   });
+
+  it("downloads JSON with dates, memos and the share breakdown (#925)", async () => {
+    renderButton([makeExpense({ memo: "Team dinner" })], [makeSettlement()]);
+    fireEvent.click(screen.getByRole("button", { name: /export csv/i }));
+    fireEvent.click(screen.getByRole("button", { name: /download json/i }));
+
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith("Exported group statement as JSON");
+
+    const [blob] = createObjectURL.mock.calls[0] as unknown as [Blob];
+    const json = JSON.parse(await blobToText(blob));
+    expect(json.group.id).toBe("g1");
+    expect(json.expenses[0].memo).toBe("Team dinner");
+    expect(json.expenses[0].shares).toHaveLength(1);
+    expect(json.settlements[0].memo).toBe("MP:DINNER");
+    expect(json.settlements[0].date).toBeTruthy();
+  });
 });

@@ -86,6 +86,7 @@ export function MobileDrawer({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
+            aria-label={title ? undefined : "Dialog"}
             // Focus is parked here when there is nothing to Tab to; a div
             // without tabIndex cannot receive it and the trap silently misses.
             tabIndex={-1}

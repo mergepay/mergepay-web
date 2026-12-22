@@ -63,6 +63,31 @@ export function formatCurrencyAmount(
 }
 
 /**
+ * Formats a Stellar asset balance with explicit fallback handling for offline
+ * or uninitialized trustline states (#1012).
+ */
+export function formatStellarBalanceWithFallback(
+  amount: string | number | null | undefined,
+  assetCode: string | null | undefined,
+  options?: FormatAmountOptions & {
+    trustlineMissing?: boolean;
+    fallback?: string;
+  }
+): string {
+  const asset = normalizeAssetCode(assetCode);
+  if (options?.trustlineMissing) {
+    if (options.fallback) return options.fallback;
+    return asset ? `No trustline (${asset})` : "No trustline";
+  }
+  const formatted = formatAssetAmount(amount, assetCode, options);
+  if (!formatted.valid) {
+    if (options?.fallback) return options.fallback;
+    return asset ? `${AMOUNT_UNAVAILABLE} ${asset}` : AMOUNT_UNAVAILABLE;
+  }
+  return formatted.text;
+}
+
+/**
  * Date helpers are thin wrappers over the shared formatters in
  * `src/lib/datetime.ts`, which own timestamp parsing (offsets, date-only
  * values, invalid input). Prefer the `Timestamp` component where the

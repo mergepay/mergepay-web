@@ -2,7 +2,8 @@
 
 import { Card, CardContent } from "../ui/card";
 import { Badge } from "../ui/badge";
-import { Money } from "../amount";
+import { MonospaceAmount } from "@/components/ui/MonospaceAmount";
+import { formatMoney } from "@/lib/format";
 import { aggregateBalancesByAsset, getSortedAggregatedBalances } from "@/lib/balanceAggregation";
 import { assetIdentityKey } from "@/lib/utils/balance";
 import {
@@ -118,10 +119,8 @@ export function MultiCurrencyBalanceSummary({
                         ({equivalent})
                       </span>
                     )}
-                    <Money
-                      value={item.net}
-                      assetCode={item.assetCode}
-                      assetIssuer={item.assetIssuer}
+                    <MonospaceAmount
+                      value={formatMoney(item.net, item.assetCode)}
                     />
                   </div>
                 </div>

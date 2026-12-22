@@ -77,9 +77,10 @@ describe("Dialog Primitive Accessibility & Focus Trapping", () => {
     );
 
     const last = screen.getByTestId("last");
-    const close = screen.getByRole("button", { name: "Close Tab Trap" });
-    await waitFor(() => expect(document.activeElement).toBe(close));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("first")));
 
+    const close = screen.getByRole("button", { name: "Close Tab Trap" });
+    close.focus();
     fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
 
     expect(document.activeElement).toBe(last);

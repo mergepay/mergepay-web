@@ -28,7 +28,7 @@ export { SETTLEMENT_MEMO_PREFIX, STELLAR_MEMO_MAX_BYTES };
  * Anchored on both ends, so trailing newlines or a second `MP:` segment fail
  * rather than being silently trimmed into something that looks valid.
  */
-export const MERGEPAY_MEMO_REGEX = /^MP:[A-Za-z0-9_-]+$/;
+export const MERGEPAY_MEMO_REGEX = /^MP:[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 export interface MemoValidationResult {
   valid: boolean;

@@ -163,7 +163,7 @@ export function KeyboardShortcutsDialog({
         <label htmlFor={toggleId} className="text-sm">
           <span className="font-bold">Single-key shortcuts</span>
           <span className="block text-xs text-ink/60">
-            ?, N, G and W. Turn these off if you use speech input or press keys by accident. Ctrl/⌘ + K
+            ?, /, N, G and W. Turn these off if you use speech input or press keys by accident. Ctrl/⌘ + K
             and the Keyboard shortcuts button in the sidebar always work.
           </span>
         </label>

@@ -30,4 +30,18 @@ describe("MobileDrawer responsive navigation (#619)", () => {
     );
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("gives an untitled drawer a generic accessible name and closes on Escape (#1036)", () => {
+    const onClose = vi.fn();
+    render(
+      <MobileDrawer open={true} onClose={onClose}>
+        <button type="button">Inside action</button>
+      </MobileDrawer>
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Dialog" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

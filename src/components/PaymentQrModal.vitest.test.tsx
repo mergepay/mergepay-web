@@ -106,7 +106,7 @@ describe("PaymentQrModal Component (#721)", () => {
     expect(onClose).toHaveBeenCalled();
 
     // Close button
-    const closeBtn = screen.getByRole("button", { name: /Close Close Test/i });
+    const closeBtn = screen.getByRole("button", { name: "Close Close Test" });
     fireEvent.click(closeBtn);
     expect(onClose).toHaveBeenCalledTimes(2);
   });
