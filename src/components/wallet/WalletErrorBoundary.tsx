@@ -4,6 +4,7 @@ import React, { Component, type ErrorInfo, type ReactNode } from "react";
 import { ShieldAlert, RefreshCcw, ExternalLink, WifiOff, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { logRenderError } from "@/lib/errorHandler";
+import { showWalletErrorToast } from "@/lib/walletToasts";
 import { FREIGHTER_INSTALL_URL, WalletError, WalletLockedError, WalletNotInstalledError, UserRejectedError, WalletDisconnectedError, WalletNetworkError } from "@/lib/stellar";
 
 export const WALLET_SUPPORT_URL = "https://github.com/mergepay/mergepay-web/issues";
@@ -41,6 +42,14 @@ export class WalletErrorBoundary extends Component<Props, State> {
     // Structured and production-silent: a wallet failure stack can name an
     // account, a signing payload, or the extension's internal state.
     logRenderError(error, { componentStack: errorInfo.componentStack });
+    // #1020: a wallet failure that takes down a subtree also gets a sonner
+    // toast with its remediation line, so a timeout, rejection or locked
+    // extension is announced even when the fallback card is off-screen.
+    // Only typed wallet errors are announced: an unrelated render bug keeps
+    // the card alone rather than toasting an internal message.
+    if (error instanceof WalletError) {
+      showWalletErrorToast(error.code, error.message);
+    }
   }
 
   private handleReset = () => {
@@ -110,7 +119,7 @@ export class WalletErrorBoundary extends Component<Props, State> {
                   onClick={this.handleReset}
                   className="border-2 border-ink bg-cream font-bold shadow-brutal-sm hover:bg-paper"
                 >
-                  <RefreshCcw className="h-4 w-4 mr-1.5" /> Try Again
+                  <RefreshCcw className="h-4 w-4 mr-1.5" /> Reconnect Wallet
                 </Button>
 
                 {showInstallLink && (

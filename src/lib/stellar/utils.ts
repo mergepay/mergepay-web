@@ -67,8 +67,8 @@ export function createStellarAsset(assetCode: string, assetIssuer?: string | nul
  * Format an Asset instance or code/issuer into a display string.
  */
 export function formatAsset(asset: Asset): string {
-  if (asset.isNative()) {
+  if (!asset.issuer) {
     return "XLM";
   }
-  return `${asset.getCode()}:${asset.getIssuer()}`;
+  return `${asset.code}:${asset.issuer}`;
 }

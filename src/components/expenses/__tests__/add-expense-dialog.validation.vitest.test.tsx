@@ -9,6 +9,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { toast } from "sonner";
 import type { GroupMember } from "@/lib/types";
 
 vi.mock("sonner", () => ({
@@ -114,7 +115,7 @@ describe("AddExpenseDialog Validation Integration", () => {
     renderDialog();
 
     const titleInput = screen.getByLabelText(/Title/i);
-    const amountInput = screen.getByLabelText(/Amount/i);
+    const amountInput = screen.getByLabelText("Amount");
 
     fireEvent.change(titleInput, { target: { value: "Groceries" } });
     fireEvent.change(amountInput, { target: { value: "25.00" } });
@@ -131,10 +132,10 @@ describe("AddExpenseDialog Validation Integration", () => {
     const submitBtn = screen.getByTestId("add-expense-confirm");
     expect(submitBtn).toBeDisabled();
 
-    fireEvent.click(submitBtn);
+    fireEvent.submit(submitBtn.closest("form") as HTMLFormElement);
 
     await waitFor(() => {
-      expect(screen.getByText(/Please fix the errors before submitting/i)).toBeInTheDocument();
+      expect(toast.error).toHaveBeenCalledWith("Please fix the errors before submitting");
     });
   });
 });

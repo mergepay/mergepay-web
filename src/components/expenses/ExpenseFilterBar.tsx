@@ -17,6 +17,8 @@ import { CheckCircle2, CircleDollarSign, Clock, FilterX, Search, X } from "lucid
 import { Input, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useShortcut } from "@/hooks/useShortcut";
+import { focusFirstSearchField } from "@/lib/keyboardShortcuts";
 import { SETTLEMENT_ASSETS } from "@/lib/constants";
 import type { ExpenseFilterValues, ExpenseStatusFilter } from "@/lib/expenseFilters";
 
@@ -90,6 +92,8 @@ export function ExpenseFilterBar({
 
   const codes = assetCodes ?? Array.from(new Set(SETTLEMENT_ASSETS.map((a) => a.code).filter(Boolean)));
   const currentStatus = value.status ?? "all";
+  // "/" focuses the page's first search box (#927).
+  useShortcut("focus-search", focusFirstSearchField);
 
   return (
     <div
@@ -105,6 +109,8 @@ export function ExpenseFilterBar({
           />
           <Input
             type="search"
+            data-shortcut-search=""
+            aria-keyshortcuts="/"
             aria-label={searchLabel}
             placeholder={searchPlaceholder}
             className="pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden"

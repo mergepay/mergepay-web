@@ -75,16 +75,18 @@ describe("auth store localStorage persistence (#113, #543)", () => {
     assert.equal(mod.useAuth.getState().token, null);
   });
 
-  it("writes only public wallet identity and lastAuthenticatedAt", () => {
+  it("writes only public wallet identity, connection state and lastAuthenticatedAt", () => {
     mod.useAuth.getState().setSession("live.jwt.value", USER);
     const state = persistedState();
 
     assert.deepEqual(Object.keys(state).sort(), [
       "lastAuthenticatedAt",
       "user",
+      "walletConnected",
     ]);
     assert.deepEqual(state.user, USER);
     assert.equal(typeof state.lastAuthenticatedAt, "string");
+    assert.equal(state.walletConnected, true);
 
     const raw = storage.getItem(STORAGE_KEY) ?? "";
     assert.ok(!raw.includes("live.jwt.value"));
@@ -101,6 +103,7 @@ describe("auth store localStorage persistence (#113, #543)", () => {
     const session = mod.getPersistedSession();
     assert.equal(session?.publicKey, USER.stellarPublicKey);
     assert.equal(typeof session?.lastAuthenticatedAt, "string");
+    assert.equal(session?.walletConnected, true);
   });
 
   it("drops the identity entirely on `forgetWallet`", () => {
@@ -111,6 +114,7 @@ describe("auth store localStorage persistence (#113, #543)", () => {
     assert.equal(state.token, null);
     assert.equal(state.user, null);
     assert.equal(state.lastAuthenticatedAt, null);
+    assert.equal(state.walletConnected, null);
     assert.equal(mod.getPersistedSession(), null);
   });
 });

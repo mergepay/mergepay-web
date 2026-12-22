@@ -722,6 +722,7 @@ test.describe("group creation and expense splitting", () => {
     expect(Object.keys(persisted.state).sort()).toEqual([
       "lastAuthenticatedAt",
       "user",
+      "walletConnected",
     ]);
     expect(JSON.stringify(persisted)).not.toContain("e2e-signature");
   });

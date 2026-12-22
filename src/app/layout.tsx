@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { Archivo_Black, Space_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
-import { OfflineBanner } from "@/components/ui/offline-banner";
 import { NetworkStatusBanner } from "@/components/NetworkStatusBanner";
 import { NetworkStatusComponent } from "@/components/network-status";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { WalletErrorBoundary } from "@/components/wallet/WalletErrorBoundary";
 
 
 const display = Archivo_Black({
@@ -58,7 +58,9 @@ export default function RootLayout({
       <body
         className={`${display.variable} ${body.variable} ${mono.variable} font-body`}
       >
-        <OfflineBanner />
+        {/* NetworkStatusBanner replaces the old OfflineBanner: it shows one
+            offline banner (not two stacked), adds API-degraded feedback and
+            dismisses itself when the browser fires `online` (#1079). */}
         <NetworkStatusBanner />
         <NetworkStatusComponent />
         <Providers>
@@ -66,7 +68,9 @@ export default function RootLayout({
               the sign-in and landing pages uncovered. This catches a crash in
               any of them before it reaches `global-error.tsx` and takes the
               whole document with it. */}
-          <ErrorBoundary dashboardHref="/">{children}</ErrorBoundary>
+          <WalletErrorBoundary subject="wallet connection">
+            <ErrorBoundary dashboardHref="/">{children}</ErrorBoundary>
+          </WalletErrorBoundary>
         </Providers>
       </body>
 

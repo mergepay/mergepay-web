@@ -12,7 +12,13 @@
  */
 
 import { useEffect, useId, useRef } from "react";
-import { dialogStack, shouldCloseOnEscape } from "@/lib/dialog";
+import {
+  FOCUSABLE_SELECTOR,
+  createFocusContainmentListener,
+  dialogStack,
+  nextFocusIndex,
+  shouldCloseOnEscape,
+} from "@/lib/dialog";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 
 export interface AccessibleDialogProps {
@@ -22,6 +28,8 @@ export interface AccessibleDialogProps {
   onClose: () => void;
   /** Accessible name for the dialog (rendered via the internal heading). */
   title?: string;
+  /** Optional supporting text, wired to the dialog via `aria-describedby`. */
+  description?: string;
   /** Disable Escape/backdrop dismissal, e.g. for destructive flows. */
   dismissible?: boolean;
   children: React.ReactNode;
@@ -32,6 +40,7 @@ export function AccessibleDialog({
   isOpen,
   onClose,
   title,
+  description,
   dismissible = true,
   children,
   className,
@@ -40,6 +49,7 @@ export function AccessibleDialog({
   const wasOpenRef = useRef(false);
   const stackId = useId();
   const titleId = useId();
+  const descriptionId = useId();
 
   // `showModal()` makes the page inert but does not stop it scrolling behind
   // the backdrop; share the app's reference-counted lock so stacked overlays
@@ -73,10 +83,31 @@ export function AccessibleDialog({
     if (!dialog) return;
     if (isOpen && !dialog.open) {
       dialog.showModal();
+      // #1024: don't rely on the browser's choice of initial focus. Prefer a
+      // `data-autofocus` control, then the first focusable one, then the
+      // dialog itself, matching the shared Dialog primitive.
+      if (!dialog.contains(document.activeElement)) {
+        const preferred = dialog.querySelector<HTMLElement>("[data-autofocus]");
+        (preferred ?? focusableIn(dialog)[0] ?? dialog).focus();
+      }
     } else if (!isOpen && dialog.open) {
       dialog.close();
     }
   }, [isOpen]);
+
+  // #1024: `showModal()` makes the page inert, but Tab can still leave for
+  // browser chrome and focus can be moved out programmatically. Pull any
+  // focus that escapes back into the topmost open dialog.
+  useEffect(() => {
+    if (!isOpen) return;
+    const listener = createFocusContainmentListener({
+      getContainer: () => ref.current,
+      getFocusable: () => (ref.current ? focusableIn(ref.current) : []),
+      isActive: () => dialogStack.isTopmost(stackId),
+    });
+    document.addEventListener("focusin", listener);
+    return () => document.removeEventListener("focusin", listener);
+  }, [isOpen, stackId]);
 
   // Escape is routed through the shared `shouldCloseOnEscape` policy so stacked
   // dialogs only react when they are the topmost entry.
@@ -116,11 +147,29 @@ export function AccessibleDialog({
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
-      aria-label={title}
+      aria-label={title ? undefined : "Dialog"}
+      aria-describedby={description ? descriptionId : undefined}
       onKeyDown={(e) => {
+        if (e.key === "Tab") {
+          // Wrap Tab/Shift+Tab inside the dialog (#1024).
+          const dialog = ref.current;
+          if (!dialog || !dialogStack.isTopmost(stackId)) return;
+          const items = focusableIn(dialog);
+          const current = items.indexOf(document.activeElement as HTMLElement);
+          const next = nextFocusIndex(items.length, current, e.shiftKey);
+          if (items.length === 0) {
+            e.preventDefault();
+            dialog.focus();
+          } else if (next !== null) {
+            e.preventDefault();
+            items[next].focus();
+          }
+          return;
+        }
         if (e.key !== "Escape") return;
         // Always swallow the native default: otherwise the browser also fires
         // `cancel`, and `onClose` would run twice for one key press.
@@ -157,9 +206,19 @@ export function AccessibleDialog({
       {title && (
         <h2 id={titleId} className="shrink-0 font-display text-lg uppercase tracking-tight">{title}</h2>
       )}
+      {description && (
+        <p id={descriptionId} className="shrink-0 pt-2 text-sm text-ink/70">{description}</p>
+      )}
       <div className="flex-1 overflow-y-auto">
         {children}
       </div>
     </dialog>
+  );
+}
+
+/** Visible, enabled focusable controls inside `root`, in DOM order. */
+function focusableIn(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.hasAttribute("hidden") && el.getAttribute("aria-hidden") !== "true"
   );
 }

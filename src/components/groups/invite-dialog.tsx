@@ -11,6 +11,7 @@ import CopyButton from "@/components/ui/CopyButton";
 import { useCreateInvite } from "@/lib/queries";
 import { describeInviteFailure, isSafeInviteUrl } from "@/lib/inviteLink";
 import type { Invite } from "@/lib/types";
+import { createInviteFormSchema, fieldErrorsFrom } from "@/lib/validators";
 
 export function InviteDialog({
   open,
@@ -26,6 +27,7 @@ export function InviteDialog({
   const [maxUses, setMaxUses] = useState("");
   const [expiresInHours, setExpiresInHours] = useState("168");
   const [shareSupported, setShareSupported] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!open) setInvite(null);
@@ -36,11 +38,16 @@ export function InviteDialog({
   }, []);
 
   async function generate() {
+    // #1034: validate before the API sees `Number("abc")` (NaN), 0, negatives
+    // or fractions; messages render inline under each field.
+    const parsed = createInviteFormSchema.safeParse({ maxUses, expiresInHours });
+    if (!parsed.success) {
+      setErrors(fieldErrorsFrom(parsed));
+      return;
+    }
+    setErrors({});
     try {
-      const { invite } = await createInvite.mutateAsync({
-        maxUses: maxUses ? Number(maxUses) : undefined,
-        expiresInHours: expiresInHours ? Number(expiresInHours) : undefined,
-      });
+      const { invite } = await createInvite.mutateAsync(parsed.data);
       setInvite(invite);
     } catch (e) {
       toast.error(describeInviteFailure(e).description);
@@ -80,8 +87,16 @@ export function InviteDialog({
                 min="1"
                 value={maxUses}
                 onChange={(e) => setMaxUses(e.target.value)}
+                aria-invalid={errors.maxUses ? true : undefined}
+                aria-describedby={errors.maxUses ? "i-max-error" : undefined}
+                className={errors.maxUses ? "border-flamingo" : undefined}
                 placeholder="Unlimited"
               />
+              {errors.maxUses && (
+                <p id="i-max-error" role="alert" className="mt-1 text-xs font-bold text-flamingo">
+                  {errors.maxUses}
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="i-exp">Expires in (hours)</Label>
@@ -91,8 +106,16 @@ export function InviteDialog({
                 min="1"
                 value={expiresInHours}
                 onChange={(e) => setExpiresInHours(e.target.value)}
+                aria-invalid={errors.expiresInHours ? true : undefined}
+                aria-describedby={errors.expiresInHours ? "i-exp-error" : undefined}
+                className={errors.expiresInHours ? "border-flamingo" : undefined}
                 placeholder="Never"
               />
+              {errors.expiresInHours && (
+                <p id="i-exp-error" role="alert" className="mt-1 text-xs font-bold text-flamingo">
+                  {errors.expiresInHours}
+                </p>
+              )}
             </div>
           </div>
           <FieldHint>Leave a field blank for unlimited / never.</FieldHint>

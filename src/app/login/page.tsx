@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { useWalletStore } from "@/lib/wallet-store";
 import { useAuth as useAuthStore } from "@/lib/auth-store";
 import { shortKey } from "@/lib/format";
 import {
@@ -34,6 +35,7 @@ import { handleApiError } from "@/lib/errorHandler";
 import { showWalletErrorToast } from "@/lib/walletToasts";
 import { inviteJoinPath } from "@/lib/inviteLink";
 import { WalletWarningDialog } from "@/components/wallet/WalletWarningDialog";
+import { useShortcut } from "@/hooks/useShortcut";
 
 /**
  * After auth, jump to a parked invite link if one exists, else the
@@ -78,6 +80,7 @@ export default function LoginPage() {
   // The wallet's own active account, tracked independently of the
   // session, so the screen names the key the user is about to sign with.
   const activeWalletPublicKey = useAuthStore((s) => s.activeWalletPublicKey);
+  const remembered = useWalletStore((s) => s.wasConnected ? s.publicKey : null);
   const walletError = useAuthStore((s) => s.walletError);
   const clearWalletError = useAuthStore((s) => s.clearWalletError);
   const setWalletError = useAuthStore((s) => s.setWalletError);
@@ -128,6 +131,7 @@ export default function LoginPage() {
           code: "not_installed",
           message: "Freighter browser extension was not detected in this browser.",
         });
+        toast.error("Stellar Freighter extension not found. Please install it from freighter.app and refresh the page.");
         return;
       }
       setHasFreighter(true);
@@ -144,6 +148,9 @@ export default function LoginPage() {
         // Kept on screen rather than in a toast: fixing this means going into
         // the extension, which takes longer than a toast lives.
         setWalletNetwork(e.walletNetwork);
+        toast.error(
+          `Your wallet is on ${e.walletNetwork} — switch it to ${EXPECTED_NETWORK_LABEL} and try again.`
+        );
       } else if (e instanceof WalletError) {
         setWalletError({
           code: e.code,
@@ -165,6 +172,13 @@ export default function LoginPage() {
       setLoading(false);
     }
   }
+
+  // "W" — connect Freighter (#927). Does nothing while the session is being
+  // restored or a connection is already in flight, matching the button.
+  useShortcut("wallet-login", () => {
+    if (restoring || loading || authLoading) return;
+    void handleConnect();
+  });
 
   return (
     <div className="grid min-h-screen md:grid-cols-2">
@@ -249,6 +263,7 @@ export default function LoginPage() {
                 size="lg"
                 onClick={handleConnect}
                 disabled={loading || authLoading}
+                aria-keyshortcuts="W"
                 data-testid="login-connect"
               >
                 {loading || authLoading ? (
@@ -265,6 +280,11 @@ export default function LoginPage() {
               </Button>
             )}
 
+            {restoring && remembered && remembered === activeWalletPublicKey && (
+              <p className="mt-3 text-center text-xs text-ink/60">
+                Checking last wallet <span className="font-mono">{shortKey(remembered)}</span>
+              </p>
+            )}
             {!restoring && activeWalletPublicKey && (
               <p className="mt-3 text-center text-xs text-ink/60" data-testid="login-wallet">
                 Freighter is on{" "}

@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { cn } from "@/lib/utils";
-
-import { useRef, useId, useEffect } from "react";
+import { useRef, useId } from "react";
 import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "./button";
+import { useDialogFocus } from "./useDialogFocus";
 
 export interface DialogProps {
+  id?: string;
   open: boolean;
   onClose: () => void;
   title: string;
@@ -18,7 +19,34 @@ export interface DialogProps {
   dismissible?: boolean;
 }
 
+export interface DialogTriggerProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  open: boolean;
+  dialogId?: string;
+  "aria-label"?: string;
+}
+
+/**
+ * Accessible trigger button for neobrutalist dialogs (#1003).
+ * Exposes `aria-haspopup="dialog"`, `aria-expanded`, and optional `aria-controls`.
+ */
+export const DialogTrigger = React.forwardRef<HTMLButtonElement, DialogTriggerProps>(
+  function DialogTrigger({ open, dialogId, type = "button", ...props }, ref) {
+    return (
+      <button
+        ref={ref}
+        type={type}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={dialogId}
+        {...props}
+      />
+    );
+  }
+);
+
 export function Dialog({
+  id,
   open,
   onClose,
   title,
@@ -33,60 +61,7 @@ export function Dialog({
   const titleId = useId();
   const descriptionId = useId();
 
-  useEffect(() => {
-    if (open) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && dismissible) {
-        onClose();
-      }
-
-      if (e.key === "Tab" && contentRef.current) {
-        const focusableElements = contentRef.current.querySelectorAll(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        const firstElement = focusableElements[0] as HTMLElement;
-        const lastElement = focusableElements[focusableElements.length - 1] as HTMLElement;
-
-        if (e.shiftKey) {
-          if (document.activeElement === firstElement) {
-            lastElement?.focus();
-            e.preventDefault();
-          }
-        } else {
-          if (document.activeElement === lastElement) {
-            firstElement?.focus();
-            e.preventDefault();
-          }
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    const timer = setTimeout(() => {
-      if (contentRef.current) {
-        const firstEl = contentRef.current.querySelector(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        ) as HTMLElement;
-        firstEl?.focus();
-      }
-    }, 50);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      clearTimeout(timer);
-    };
-  }, [open, onClose, dismissible]);
+  useDialogFocus({ open, onClose, panelRef: dialogRef, contentRef, dismissible });
 
   if (!open) return null;
 
@@ -101,6 +76,7 @@ export function Dialog({
 
       {/* Dialog Window */}
       <div
+        id={id}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -122,7 +98,7 @@ export function Dialog({
               size="sm"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="h-8 w-8 p-0 rounded-lg"
+              className="h-8 w-8 p-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
             >
               <X className="h-4 w-4" />
             </Button>
@@ -135,7 +111,9 @@ export function Dialog({
           </p>
         )}
 
-        <div className="flex-1 overflow-y-auto pt-4" ref={contentRef}>
+        {/* `contentRef` is what the focus rules read; the matching attribute
+            stays as a stable hook for styling and tests. */}
+        <div className="flex-1 overflow-y-auto pt-4" data-dialog-content ref={contentRef}>
           {children}
         </div>
       </div>
@@ -143,127 +121,20 @@ export function Dialog({
   );
 }
 
-interface DialogContentProps extends React.HTMLAttributes<HTMLDivElement> {
-  onClose?: () => void;
-  title?: string;
-  description?: string;
+export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("flex flex-col space-y-1.5 text-left", className)} {...props} />;
 }
 
-export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
-  ({ className, children, onClose, title, description, ...props }, ref) => {
-    const contentRef = React.useRef<HTMLDivElement>(null);
-
-    React.useImperativeHandle(ref, () => contentRef.current as HTMLDivElement);
-
-    React.useEffect(() => {
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === "Escape") {
-          onClose?.();
-        }
-
-        if (e.key === "Tab" && contentRef.current) {
-          const focusableElements = contentRef.current.querySelectorAll(
-            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-          );
-          const firstElement = focusableElements[0] as HTMLElement;
-          const lastElement = focusableElements[focusableElements.length - 1] as HTMLElement;
-
-          if (e.shiftKey) {
-            if (document.activeElement === firstElement) {
-              lastElement?.focus();
-              e.preventDefault();
-            }
-          } else {
-            if (document.activeElement === lastElement) {
-              firstElement?.focus();
-              e.preventDefault();
-            }
-          }
-        }
-      };
-
-      window.addEventListener("keydown", handleKeyDown);
-      
-      // Auto focus first element
-      const timer = setTimeout(() => {
-        if (contentRef.current) {
-          const firstEl = contentRef.current.querySelector(
-            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-          ) as HTMLElement;
-          firstEl?.focus();
-        }
-      }, 50);
-
-      return () => {
-        window.removeEventListener("keydown", handleKeyDown);
-        clearTimeout(timer);
-      };
-    }, [onClose]);
-
-    return (
-      <div
-        ref={contentRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        aria-describedby={description}
-        className={cn(
-          "relative z-50 w-full max-w-lg rounded-xl border-2 border-black bg-white p-6 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] dark:border-white dark:bg-zinc-900 dark:shadow-[4px_4px_0px_0px_rgba(255,255,255,1)]",
-          className
-        )}
-        {...props}
-      >
-        {children}
-      </div>
-    );
-  }
-);
-DialogContent.displayName = "DialogContent";
-
-export function DialogHeader({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
-      className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)}
-      {...props}
-    />
+    <div className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)} {...props} />
   );
 }
 
-export function DialogFooter({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", className)}
-      {...props}
-    />
-  );
+export function DialogTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
+  return <h2 className={cn("text-lg font-bold leading-none tracking-tight", className)} {...props} />;
 }
 
-export function DialogTitle({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) {
-  return (
-    <h2
-      className={cn("text-lg font-bold leading-none tracking-tight", className)}
-      {...props}
-    />
-  );
-}
-
-export function DialogDescription({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLParagraphElement>) {
-  return (
-    <p
-      className={cn("text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  );
+export function DialogDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
+  return <p className={cn("text-sm text-muted-foreground", className)} {...props} />;
 }

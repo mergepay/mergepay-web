@@ -7,6 +7,7 @@ import {
   insertOptimisticExpense,
   isOptimisticExpenseId,
   patchOptimisticShareStatus,
+  reconcileOptimisticExpense,
   removeOptimisticExpense,
   shareAmountForRequest,
 } from "../optimistic";
@@ -78,9 +79,11 @@ describe("shareAmountForRequest", () => {
     assert.equal(shareAmountForRequest(request(), 1), "50");
   });
 
-  it("rounds the equal split to 7 decimal places", () => {
+  it("distributes the equal-split remainder to the first participants", () => {
     const r = request({ amount: "10", shares: [{ userId: "a" }, { userId: "b" }, { userId: "c" }] });
-    assert.equal(shareAmountForRequest(r, 0), "3.3333333");
+    assert.equal(shareAmountForRequest(r, 0), "3.3333334");
+    assert.equal(shareAmountForRequest(r, 1), "3.3333333");
+    assert.equal(shareAmountForRequest(r, 2), "3.3333333");
   });
 
   it("uses the explicit amount for a custom split", () => {
@@ -404,6 +407,44 @@ describe("applyOptimisticSettlement", () => {
         amount: "1",
       }),
       legacy
+    );
+  });
+});
+
+describe("reconcileOptimisticExpense", () => {
+  it("replaces an optimistic entry in ExpensesResponse with the confirmed server expense", () => {
+    const optimistic: Expense = { ...expense("optimistic-expense-1"), isOptimistic: true };
+    const confirmed = expense("exp-server-42");
+    const existing = expense("exp-older");
+
+    const next = reconcileOptimisticExpense(
+      { expenses: [optimistic, existing] },
+      optimistic.id,
+      confirmed
+    );
+
+    assert.deepEqual(
+      next.expenses.map((e) => e.id),
+      ["exp-server-42", "exp-older"]
+    );
+    assert.equal(next.expenses[0].isOptimistic, undefined);
+  });
+
+  it("replaces an optimistic entry inside infinite-query pages without duplicating", () => {
+    const optimistic: Expense = { ...expense("optimistic-expense-2"), isOptimistic: true };
+    const confirmed = expense("exp-server-99");
+    const older = expense("exp-1");
+
+    const cache = {
+      pages: [{ expenses: [optimistic, older] }],
+      pageParams: [undefined],
+    };
+
+    const next = reconcileOptimisticExpense(cache, optimistic.id, confirmed);
+
+    assert.deepEqual(
+      next.pages[0].expenses.map((e) => e.id),
+      ["exp-server-99", "exp-1"]
     );
   });
 });
