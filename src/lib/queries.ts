@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -182,16 +183,29 @@ function useSessionEnabled() {
   return Boolean(useAuth((s) => s.token));
 }
 
-export function useGroups() {
-  return useQuery({
+/**
+ * The groups list query, shared by `useGroups` and the dashboard's parallel
+ * loader (`useDashboardData`, #800) so both observe one cache entry.
+ */
+export function groupsQueryOptions(enabled: boolean) {
+  return queryOptions({
     queryKey: qk.groups,
     queryFn: api.listGroups,
-    enabled: useSessionEnabled(),
+    enabled,
     // Rows carry `memberCount`, `yourNet` and *your* role; the create/join/
     // leave/role mutations below all invalidate this key exactly, so reads can
     // be served from cache for a minute.
     staleTime: MUTATION_DRIVEN_STALE_TIME_MS,
   });
+}
+
+export function useGroups() {
+  return useQuery(groupsQueryOptions(useSessionEnabled()));
+}
+
+/** Whether a session exists, so session-scoped queries may run. */
+export function useHasSession(): boolean {
+  return useSessionEnabled();
 }
 
 export function useGroup(id: string) {
