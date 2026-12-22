@@ -289,6 +289,17 @@ async function parseErrorBody(
   return { code, message };
 }
 
+/**
+ * The `ApiRequestError` for a failed response, parsed exactly as `request()`
+ * parses it: the server's code and message when the body carries them, a
+ * status-only message otherwise. For the few hooks that call `fetch` directly,
+ * so their failures carry the same status and reason as every other call.
+ */
+export async function apiErrorFromResponse(res: Response): Promise<ApiRequestError> {
+  const { code, message } = await parseErrorBody(res);
+  return new ApiRequestError(res.status, code, message);
+}
+
 async function request<T>(
   path: string,
   options: RequestInit & { json?: unknown; schema?: z.ZodType<T> } & HandleApiErrorOptions = {}

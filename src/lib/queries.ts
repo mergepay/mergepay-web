@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-query";
 import { api, getInviteByCode } from "./api";
 import { ApiRequestError, handleApiError } from "./errorHandler";
+import { notifySettlementMutationError } from "./settlementToasts";
 import { toast } from "sonner";
 import { isAmbiguousSubmissionError } from "./stellar/transactions";
 import { useAuth } from "./auth-store";
@@ -1093,7 +1094,7 @@ export function useSettleExpense(groupId?: string) {
       return { previousExpenses, previousHistory };
     },
 
-    onError: (_err, _vars, context) => {
+    onError: (err, _vars, context) => {
       // Restore the exact pre-mutation snapshots on both the group list and
       // the cross-group history feed.
       for (const snapshot of [
@@ -1104,6 +1105,9 @@ export function useSettleExpense(groupId?: string) {
           qc.setQueryData(queryKey, queryData);
         }
       }
+      // The intent is requested before anything is signed, so nothing can
+      // have been sent yet.
+      notifySettlementMutationError(err);
     },
 
     onSettled: () => {
@@ -1124,7 +1128,10 @@ export function useBulkSettle(groupId: string) {
     mutationFn: (data: BulkSettleRequest) =>
       api.bulkSettleExpenses(groupId, data),
     onSuccess: (_data, vars) => track("bulk_settlement_submitted", { expenseCount: vars.expenseIds.length }),
-    onError: (err) => track("bulk_settlement_failed", { errorCode: telemetryErrorCode(err) }),
+    onError: (err) => {
+      track("bulk_settlement_failed", { errorCode: telemetryErrorCode(err) });
+      notifySettlementMutationError(err);
+    },
   });
 }
 
@@ -1132,6 +1139,9 @@ export function useCreateSettlement(groupId: string) {
   return useMutation({
     mutationFn: (data: CreateSettlementRequest) =>
       api.createSettlement(groupId, data),
+    // Requesting the intent signs nothing, so a failure here never needs the
+    // "may still go through" caution.
+    onError: (err) => notifySettlementMutationError(err),
   });
 }
 
@@ -1175,7 +1185,9 @@ export function useConfirmSettlement(groupId: string) {
       // Horizon directly and owns the messaging (#814); "failed" here would
       // contradict it.
       if (isAmbiguousSubmissionError(_error)) return;
-      toast.error("Settlement submission failed. Balances were restored.");
+      // A definite refusal (4xx, wallet, validation): the payment was not
+      // submitted. One toast id with the dialogs, so it never shows twice.
+      notifySettlementMutationError(_error);
     },
     onSuccess: (_data, vars) => {
       track("settlement_submitted", { status: _data.settlement.status });
