@@ -1,4 +1,5 @@
 import { SETTLEMENT_ASSETS } from "./constants";
+import { assetAmountError } from "./validations/assetAmount";
 
 const STELLAR_MAX_DECIMALS = 7;
 
@@ -7,42 +8,14 @@ export interface ValidationResult {
   error?: string;
 }
 
+/**
+ * Settlement amount check. Delegates to the shared exact-stroop validator
+ * (#1023) so amounts above Stellar's int64 ceiling are caught here instead
+ * of failing on-chain, with the same messages as before for every other case.
+ */
 export function validateStellarAmount(amount: string): ValidationResult {
-  if (!amount || amount.trim() === "") {
-    return { valid: false, error: "Amount is required" };
-  }
-
-  const cleaned = amount.trim();
-
-  if (cleaned === "") {
-    return { valid: false, error: "Amount is required" };
-  }
-
-  if (!/^\d+(\.\d*)?$/.test(cleaned)) {
-    return { valid: false, error: "Amount must be a positive number" };
-  }
-
-  const num = parseFloat(cleaned);
-  if (isNaN(num)) {
-    return { valid: false, error: "Amount must be a valid number" };
-  }
-
-  if (num <= 0) {
-    return { valid: false, error: "Amount must be greater than zero" };
-  }
-
-  const dotIndex = cleaned.indexOf(".");
-  if (dotIndex !== -1) {
-    const decimals = cleaned.slice(dotIndex + 1).length;
-    if (decimals > STELLAR_MAX_DECIMALS) {
-      return {
-        valid: false,
-        error: `Amount must have at most ${STELLAR_MAX_DECIMALS} decimal places`,
-      };
-    }
-  }
-
-  return { valid: true };
+  const error = assetAmountError(amount, { decimals: STELLAR_MAX_DECIMALS });
+  return error ? { valid: false, error } : { valid: true };
 }
 
 export function validateSettlementAsset(

@@ -212,7 +212,7 @@ describe("AddExpenseDialog — inline validation errors shown on submit attempt 
     });
     // The button is disabled when title is empty, so we trigger touch manually
     fireEvent.blur(screen.getByLabelText(/^title$/i));
-    expect(screen.getByText(/title is required/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/title is required/i)[0]).toBeInTheDocument();
   });
 
   it("shows a description error and blocks submission for whitespace-only input", async () => {
@@ -229,7 +229,7 @@ describe("AddExpenseDialog — inline validation errors shown on submit attempt 
 
     expect(description).toHaveAttribute("aria-invalid", "true");
     expect(description).toHaveAttribute("aria-describedby", "expense-description-error");
-    expect(screen.getByText("Description cannot be empty")).toBeInTheDocument();
+    expect(screen.getAllByText("Description cannot be empty").length).toBeGreaterThan(0);
     expect(submitButton()).toBeDisabled();
 
     fireEvent.submit(document.querySelector("form")!);
@@ -267,7 +267,7 @@ describe("AddExpenseDialog — inline validation errors shown on submit attempt 
     });
     fireEvent.blur(screen.getByLabelText(/^amount$/i));
     expect(
-      screen.getByText(/greater than zero/i)
+      screen.getAllByText(/greater than zero/i)[0]
     ).toBeInTheDocument();
   });
 
@@ -342,7 +342,7 @@ describe("AddExpenseDialog — Zod schema covers currency/asset selection (#607)
 
     fireEvent.submit(document.querySelector("form")!);
 
-    await waitFor(() => expect(screen.getByText(/greater than zero/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText(/greater than zero/i)[0]).toBeInTheDocument());
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 

@@ -49,46 +49,70 @@ function newOptimisticId(): string {
   return `${OPTIMISTIC_EXPENSE_PREFIX}${unique}`;
 }
 
-/**
- * Round a float to the 7 decimal places Stellar uses on the wire so the
- * optimistically rendered amount matches what the server eventually returns.
- */
-function toDecimalString(value: number): string {
-  if (!Number.isFinite(value)) return "0";
-  return String(Math.round(value * 1e7) / 1e7);
-}
-
-/**
- * The share a participant would owe for `request`, mirroring the split rules
- * the server applies (`calculateOptimisticBalances` uses the same maths).
- */
-export function calculateOptimisticBalances(
-  currentBalances: BalancesResponse | undefined,
-  expense: CreateExpenseRequest,
-  currentUserId: string
-): BalancesResponse {
-  if (!currentBalances) return { balances: [], suggestions: [] };
-  // Basic optimistic balance adjustments
-  return currentBalances;
+function stroopsOrZero(value: string | undefined): bigint {
+  try {
+    return toSignedStroops(value ?? "0");
+  } catch {
+    return 0n;
+  }
 }
 
 export function shareAmountForRequest(
   request: CreateExpenseRequest,
   index: number
 ): string {
-  const input = request.shares?.[index];
-  const total = parseFloat(request.amount) || 0;
-  const count = request.shares?.length ?? 0;
+  const shares = request.shares ?? [];
+  const total = stroopsOrZero(request.amount);
+  const input = shares[index];
 
   switch (request.splitType as SplitType) {
     case "custom":
-      return toDecimalString(parseFloat(input?.amount || "0") || 0);
-    case "percentage":
-      return toDecimalString((total * (input?.percent || 0)) / 100);
+      return fromStroops(stroopsOrZero(input?.amount));
+    case "percentage": {
+      const percent = Number(input?.percent ?? 0);
+      const basisPoints = Number.isFinite(percent)
+        ? BigInt(Math.round(percent * 100))
+        : 0n;
+      return fromStroops((total * basisPoints) / 10_000n);
+    }
     case "equal":
-    default:
-      return toDecimalString(count > 0 ? total / count : 0);
+    default: {
+      if (shares.length === 0) return "0";
+      const base = total / BigInt(shares.length);
+      const remainder = total % BigInt(shares.length);
+      return fromStroops(base + (BigInt(index) < remainder ? 1n : 0n));
+    }
   }
+}
+
+export function calculateOptimisticBalances(
+  currentBalances: BalancesResponse | undefined,
+  expense: CreateExpenseRequest,
+  currentUserId: string
+): BalancesResponse {
+  if (!currentBalances) return { balances: [], suggestions: [] };
+
+  const shares = expense.shares ?? [];
+  const total = stroopsOrZero(expense.amount);
+  if (total <= 0n || shares.length === 0) return currentBalances;
+
+  const sharesByUser = new Map<string, bigint>();
+  shares.forEach((share, index) => {
+    sharesByUser.set(share.userId, stroopsOrZero(shareAmountForRequest(expense, index)));
+  });
+
+  const payerUserId = expense.payerUserId || currentUserId;
+  return {
+    ...currentBalances,
+    balances: currentBalances.balances.map((balance) => {
+      const owed = sharesByUser.get(balance.userId) ?? 0n;
+      const paid = balance.userId === payerUserId ? total : 0n;
+      return {
+        ...balance,
+        net: fromStroops(stroopsOrZero(balance.net) + paid - owed),
+      };
+    }),
+  };
 }
 
 /** Fallback profile for a member that is not in any loaded cache yet. */
@@ -200,6 +224,77 @@ export function insertOptimisticExpense<T>(
     return {
       ...(cache as object),
       expenses: prependUnique(list, expense),
+    } as T;
+  }
+
+  return cache;
+}
+
+function replaceInList(
+  list: Expense[],
+  optimisticId: string,
+  confirmed: Expense
+): Expense[] {
+  const withoutDuplicate = list.filter(
+    (e) => e.id !== confirmed.id || e.id === optimisticId
+  );
+  let replaced = false;
+  const next = withoutDuplicate.map((e) => {
+    if (e.id === optimisticId) {
+      replaced = true;
+      return confirmed;
+    }
+    return e;
+  });
+  return replaced ? next : prependUnique(list, confirmed);
+}
+
+/**
+ * Replace an optimistic expense placeholder in any supported cache shape with
+ * the canonical server `confirmed` expense as soon as creation succeeds.
+ */
+export function reconcileOptimisticExpense<T>(
+  cache: T,
+  optimisticId: string | undefined,
+  confirmed: Expense | undefined
+): T {
+  if (cache === undefined || cache === null || !confirmed) return cache;
+  if (!optimisticId) return insertOptimisticExpense(cache, confirmed);
+
+  if (Array.isArray(cache)) {
+    return replaceInList(
+      cache as unknown as Expense[],
+      optimisticId,
+      confirmed
+    ) as unknown as T;
+  }
+
+  const pages = (cache as ExpensePagesLike).pages;
+  if (Array.isArray(pages)) {
+    let found = false;
+    const nextPages = pages.map((page) => {
+      const list = (page as ExpenseListLike)?.expenses;
+      if (!isExpenseArray(list)) return page;
+      if (list.some((e) => e.id === optimisticId)) {
+        found = true;
+        return {
+          ...(page as object),
+          expenses: replaceInList(list, optimisticId, confirmed),
+        };
+      }
+      return page;
+    });
+    if (found) {
+      return { ...(cache as object), pages: nextPages } as T;
+    }
+    return insertOptimisticExpense(cache, confirmed);
+  }
+
+  const list = (cache as ExpenseListLike).expenses;
+  if (isExpenseArray(list)) {
+    return {
+      ...(cache as object),
+      expenses: replaceInList(list, optimisticId, confirmed),
     } as T;
   }
 
@@ -606,13 +701,13 @@ export function reverseOptimisticExpenseBalances(
   const shares = expense.shares ?? [];
   if (shares.length === 0) return balances;
 
-  const total = parseFloat(expense.amount);
-  if (!Number.isFinite(total)) return balances;
+  const total = stroopsOrZero(expense.amount);
+  if (total === 0n) return balances;
 
-  const shareByUser = new Map<string, number>();
+  const shareByUser = new Map<string, bigint>();
   for (const share of shares) {
-    const amount = parseFloat(share.shareAmount) || 0;
-    shareByUser.set(share.userId, (shareByUser.get(share.userId) ?? 0) + amount);
+    const amount = stroopsOrZero(share.shareAmount);
+    shareByUser.set(share.userId, (shareByUser.get(share.userId) ?? 0n) + amount);
   }
 
   let changed = false;
@@ -625,16 +720,13 @@ export function reverseOptimisticExpenseBalances(
       return row;
     }
 
-    const share = shareByUser.get(row.userId) ?? 0;
-    const paid = row.userId === expense.payerUserId ? total : 0;
+    const share = shareByUser.get(row.userId) ?? 0n;
+    const paid = row.userId === expense.payerUserId ? total : 0n;
     const delta = paid - share;
-    if (delta === 0) return row;
-
-    const current = parseFloat(row.net);
-    if (!Number.isFinite(current)) return row;
+    if (delta === 0n) return row;
 
     changed = true;
-    return { ...row, net: toDecimalString(current - delta) };
+    return { ...row, net: fromStroops(stroopsOrZero(row.net) - delta) };
   });
 
   return changed ? { ...balances, balances: next } : balances;

@@ -523,6 +523,20 @@ test.describe("Freighter wallet login — SEP-10 flow", () => {
     await expect(page.getByRole("navigation")).toBeVisible();
   });
 
+  test("reload remembers only the wallet preference and requires fresh SEP-10", async ({ page }) => {
+    await setUpFakeApp(page);
+    await signIn(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
+    await expect(page.getByTestId("login-wallet")).toContainText("GBLI…KG7M");
+    await expect(page.getByTestId("login-connect")).toBeEnabled();
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("mergepay-wallet-preference") ?? "null")
+    );
+    expect(saved.state).toEqual({ publicKey: ALICE_KEY, network: NETWORK, wasConnected: true });
+  });
+
   test("displays the connect button on the login screen when the mock wallet is installed", async ({
     page,
   }) => {

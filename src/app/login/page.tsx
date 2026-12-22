@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { useWalletStore } from "@/lib/wallet-store";
 import { useAuth as useAuthStore } from "@/lib/auth-store";
 import { shortKey } from "@/lib/format";
 import {
@@ -34,6 +35,7 @@ import { handleApiError } from "@/lib/errorHandler";
 import { showWalletErrorToast } from "@/lib/walletToasts";
 import { inviteJoinPath } from "@/lib/inviteLink";
 import { WalletWarningDialog } from "@/components/wallet/WalletWarningDialog";
+import { useShortcut } from "@/hooks/useShortcut";
 
 /**
  * After auth, jump to a parked invite link if one exists, else the
@@ -78,6 +80,7 @@ export default function LoginPage() {
   // The wallet's own active account, tracked independently of the
   // session, so the screen names the key the user is about to sign with.
   const activeWalletPublicKey = useAuthStore((s) => s.activeWalletPublicKey);
+  const remembered = useWalletStore((s) => s.wasConnected ? s.publicKey : null);
   const walletError = useAuthStore((s) => s.walletError);
   const clearWalletError = useAuthStore((s) => s.clearWalletError);
   const setWalletError = useAuthStore((s) => s.setWalletError);
@@ -114,25 +117,40 @@ export default function LoginPage() {
   // Blocks a second click before React re-renders with `loading` set: each
   // click would open its own Freighter popup (#487).
   const connectingRef = useRef(false);
+  // Each attempt gets an id; Cancel bumps it so a late answer from a
+  // stalled attempt is ignored instead of flipping the UI back (#1017).
+  const attemptRef = useRef(0);
+
+  function cancelConnect() {
+    attemptRef.current += 1;
+    connectingRef.current = false;
+    setLoading(false);
+    toast.info("Wallet connection cancelled. You can try again.");
+  }
 
   async function handleConnect() {
     if (connectingRef.current) return;
     connectingRef.current = true;
+    const attempt = ++attemptRef.current;
+    const stale = () => attempt !== attemptRef.current;
     setLoading(true);
     try {
       // 1. Detect if Freighter extension is installed before invoking connection hooks
       const available = await isFreighterAvailable();
+      if (stale()) return;
       if (!available) {
         setHasFreighter(false);
         setWalletError({
           code: "not_installed",
           message: "Freighter browser extension was not detected in this browser.",
         });
+        toast.error("Stellar Freighter extension not found. Please install it from freighter.app and refresh the page.");
         return;
       }
       setHasFreighter(true);
 
       const user = await login();
+      if (stale()) return;
       if (user) {
         setWalletNetwork(null);
         clearWalletError();
@@ -140,10 +158,14 @@ export default function LoginPage() {
         router.replace(loginTarget());
       }
     } catch (e) {
+      if (stale()) return;
       if (e instanceof NetworkMismatchError) {
         // Kept on screen rather than in a toast: fixing this means going into
         // the extension, which takes longer than a toast lives.
         setWalletNetwork(e.walletNetwork);
+        toast.error(
+          `Your wallet is on ${e.walletNetwork} — switch it to ${EXPECTED_NETWORK_LABEL} and try again.`
+        );
       } else if (e instanceof WalletError) {
         setWalletError({
           code: e.code,
@@ -161,10 +183,19 @@ export default function LoginPage() {
         handleApiError(e, "Could not sign in. Please try again.");
       }
     } finally {
-      connectingRef.current = false;
-      setLoading(false);
+      if (!stale()) {
+        connectingRef.current = false;
+        setLoading(false);
+      }
     }
   }
+
+  // "W" — connect Freighter (#927). Does nothing while the session is being
+  // restored or a connection is already in flight, matching the button.
+  useShortcut("wallet-login", () => {
+    if (restoring || loading || authLoading) return;
+    void handleConnect();
+  });
 
   return (
     <div className="grid min-h-screen md:grid-cols-2">
@@ -249,6 +280,7 @@ export default function LoginPage() {
                 size="lg"
                 onClick={handleConnect}
                 disabled={loading || authLoading}
+                aria-keyshortcuts="W"
                 data-testid="login-connect"
               >
                 {loading || authLoading ? (
@@ -265,6 +297,25 @@ export default function LoginPage() {
               </Button>
             )}
 
+            {!restoring && loading && (
+              <div className="mt-3 flex items-center justify-between gap-2 text-xs text-ink/70" role="status">
+                <span>Waiting for Freighter — approve the request in the extension.</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={cancelConnect}
+                  data-testid="login-connect-cancel"
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
+
+            {restoring && remembered && remembered === activeWalletPublicKey && (
+              <p className="mt-3 text-center text-xs text-ink/60">
+                Checking last wallet <span className="font-mono">{shortKey(remembered)}</span>
+              </p>
+            )}
             {!restoring && activeWalletPublicKey && (
               <p className="mt-3 text-center text-xs text-ink/60" data-testid="login-wallet">
                 Freighter is on{" "}

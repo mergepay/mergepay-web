@@ -136,7 +136,12 @@ describe("useExpenseMutations Hooks (#285)", () => {
     });
 
     expect(errorThrown).toBeDefined();
-    expect(toast.error).toHaveBeenCalledWith("Network error");
+    // The settlement-failure toast every settlement mutation raises (#766):
+    // a title, the reason as its description, one shared id.
+    expect(toast.error).toHaveBeenCalledWith(
+      "Settlement failed",
+      expect.objectContaining({ id: "settlement-failure", description: "Network error" })
+    );
 
     // Verify balances rolled back to previous state
     const balances: any = qc.getQueryData(qk.balances("g1"));
@@ -309,7 +314,8 @@ describe("optimistic updates (#375)", () => {
       expect(balances?.balances[1].net).toBe("-10");
     });
     expect(toast.error).toHaveBeenCalledWith(
-      "network down settlement test"
+      "Settlement failed",
+      expect.objectContaining({ id: "settlement-failure", description: "network down settlement test" })
     );
   });
 });
@@ -537,10 +543,10 @@ describe("useCreateExpenseMutation — balances & activity cache transitions (#3
     });
 
     // Before the network answers, the payer already paid the new expense
-    // (`me` +10 net: paid 20, owes 10) and the feed carries the optimistic
-    // event.
+    // (`me` starts at +10, pays 20 and owes 10, so it moves to +20) and the
+    // feed carries the optimistic event.
     await waitFor(() => {
-      expect(nets()).toEqual(["10", "-10"]);
+      expect(nets()).toEqual(["20", "-20"]);
     });
     await waitFor(() => {
       expect(activity()?.activities).toHaveLength(1);
@@ -576,7 +582,7 @@ describe("useCreateExpenseMutation — balances & activity cache transitions (#3
     });
 
     await waitFor(() => {
-      expect(nets()).toEqual(["10", "-10"]);
+      expect(nets()).toEqual(["20", "-20"]);
       expect(activity()?.activities).toHaveLength(1);
     });
 

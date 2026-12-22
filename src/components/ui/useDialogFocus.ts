@@ -12,6 +12,7 @@ import {
   shouldCloseOnEscape,
 } from "@/lib/dialog";
 import { lockBodyScroll, unlockBodyScroll } from "@/lib/scrollLock";
+import { lockBackgroundInert } from "@/lib/inertBackground";
 
 /**
  * Regions that stay exposed while a dialog is open: toast stacks must still be
@@ -191,6 +192,7 @@ export function useDialogFocus({
     // otherwise restore the page's scroll while one overlay is still open, or
     // leave `overflow: hidden` stuck on the body after both have closed.
     const scrollLock = lockBodyScroll();
+    let releaseInert = panelRef.current ? lockBackgroundInert(panelRef.current) : null;
 
     // Screen readers must not read the page behind the dialog, and nothing
     // behind it may be clicked or focused while it is open.
@@ -237,6 +239,9 @@ export function useDialogFocus({
     // `open`, and with an exit animation its controls may not be in the DOM
     // yet when this effect runs.
     const frame = requestAnimationFrame(() => {
+      if (!releaseInert && panelRef.current) {
+        releaseInert = lockBackgroundInert(panelRef.current);
+      }
       if (selfFocused?.isConnected && document.activeElement === selfFocused) return;
 
       const body = contentFocusable();
@@ -272,6 +277,7 @@ export function useDialogFocus({
       window.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("focusin", containment);
       dialogStack.remove(slotId);
+      releaseInert?.();
       unlockBodyScroll(scrollLock);
       // Expose the page again before focus goes back: an inert trigger
       // cannot take focus.

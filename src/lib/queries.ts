@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -9,10 +10,14 @@ import {
 } from "@tanstack/react-query";
 import { api, getInviteByCode } from "./api";
 import { ApiRequestError, handleApiError } from "./errorHandler";
+import { notifySettlementMutationError } from "./settlementToasts";
+import { describeMutationError } from "./mutationErrors";
+import { withMemberRole } from "./group-utils";
 import { toast } from "sonner";
 import { isAmbiguousSubmissionError } from "./stellar/transactions";
 import { useAuth } from "./auth-store";
 import { telemetryErrorCode, track } from "./telemetry";
+import { queryRetry, queryRetryDelay } from "./queryClient";
 import type {
   BalancesResponse,
   BulkSettleRequest,
@@ -53,13 +58,17 @@ import {
   applyOptimisticSettlement,
   buildOptimisticExpense,
   buildPendingInvite,
+  calculateOptimisticBalances,
   findExpenseInCaches,
   insertOptimisticExpense,
   patchOptimisticShareStatus,
+  reconcileOptimisticExpense,
   removeOptimisticExpense,
   replacePendingInvite,
   reverseOptimisticExpenseBalances,
 } from "./optimistic";
+
+export { calculateOptimisticBalances };
 
 export const qk = {
   me: ["me"] as const,
@@ -176,16 +185,29 @@ function useSessionEnabled() {
   return Boolean(useAuth((s) => s.token));
 }
 
-export function useGroups() {
-  return useQuery({
+/**
+ * The groups list query, shared by `useGroups` and the dashboard's parallel
+ * loader (`useDashboardData`, #800) so both observe one cache entry.
+ */
+export function groupsQueryOptions(enabled: boolean) {
+  return queryOptions({
     queryKey: qk.groups,
     queryFn: api.listGroups,
-    enabled: useSessionEnabled(),
+    enabled,
     // Rows carry `memberCount`, `yourNet` and *your* role; the create/join/
     // leave/role mutations below all invalidate this key exactly, so reads can
     // be served from cache for a minute.
     staleTime: MUTATION_DRIVEN_STALE_TIME_MS,
   });
+}
+
+export function useGroups() {
+  return useQuery(groupsQueryOptions(useSessionEnabled()));
+}
+
+/** Whether a session exists, so session-scoped queries may run. */
+export function useHasSession(): boolean {
+  return useSessionEnabled();
 }
 
 export function useGroup(id: string) {
@@ -270,6 +292,8 @@ export function useBalances(groupId: string) {
     // (in addition to the invalidation that follows every settlement).
     staleTime: 0,
     enabled: useSessionEnabled() && Boolean(groupId),
+    retry: queryRetry,
+    retryDelay: queryRetryDelay,
   });
 }
 
@@ -743,12 +767,33 @@ export function useArchiveGroup(groupId: string) {
   });
 }
 
+/**
+ * Change a member's role (#778). The new role shows at once: `onMutate`
+ * writes it into the cached group detail, `onError` restores the snapshot
+ * and says why in one toast, and `onSettled` lets the server's roster win.
+ */
 export function useUpdateMemberRole(groupId: string) {
+  const qc = useQueryClient();
   const invalidate = useInvalidator();
   return useMutation({
     mutationFn: ({ memberId, role }: { memberId: string; role: Role }) =>
       api.updateMemberRole(groupId, memberId, role),
-    onSuccess: () => invalidate(groupCacheKeys(groupId)),
+    onMutate: async ({ memberId, role }) => {
+      const key = qk.group(groupId);
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<GroupDetail>(key);
+      if (previous) qc.setQueryData<GroupDetail>(key, withMemberRole(previous, memberId, role));
+      return { previous };
+    },
+    onError: (err, _vars, context) => {
+      if (context?.previous) qc.setQueryData(qk.group(groupId), context.previous);
+      const reason = describeMutationError(err, "The role was not changed.");
+      if (reason.kind === "aborted") return;
+      toast.error("Couldn't change the role", {
+        description: `${reason.message} The previous role has been restored.`,
+      });
+    },
+    onSettled: () => invalidate(groupCacheKeys(groupId)),
   });
 }
 
@@ -804,52 +849,6 @@ export function useCreateInvite(groupId: string) {
       );
     },
   });
-}
-
-/**
- * Calculate optimistic group member balances based on an expense split.
- */
-export function calculateOptimisticBalances(
-  oldBalances: BalancesResponse,
-  data: CreateExpenseRequest,
-  payerUserId: string
-): BalancesResponse {
-  const totalAmount = parseFloat(data.amount) || 0;
-  const sharesMap = new Map<string, number>();
-  const shares = data.shares || [];
-
-  if (data.splitType === "equal" && shares.length > 0) {
-    const equalShare = totalAmount / shares.length;
-    for (const s of shares) {
-      sharesMap.set(s.userId, equalShare);
-    }
-  } else if (data.splitType === "custom") {
-    for (const s of shares) {
-      sharesMap.set(s.userId, parseFloat(s.amount || "0") || 0);
-    }
-  } else if (data.splitType === "percentage") {
-    for (const s of shares) {
-      sharesMap.set(s.userId, (totalAmount * (s.percent || 0)) / 100);
-    }
-  }
-
-  const updatedBalances = oldBalances.balances.map((b) => {
-    const participantShare = sharesMap.get(b.userId) ?? 0;
-    const paidAmount = b.userId === payerUserId ? totalAmount : 0;
-    const netDelta = paidAmount - participantShare;
-    const currentNet = parseFloat(b.net) || 0;
-    const newNet = currentNet + netDelta;
-
-    return {
-      ...b,
-      net: String(Math.round(newNet * 10000000) / 10000000),
-    };
-  });
-
-  return {
-    ...oldBalances,
-    balances: updatedBalances,
-  };
 }
 
 /**
@@ -915,11 +914,12 @@ export function useCreateExpense(groupId: string) {
       const previousActivity = qc.getQueryData<GroupActivityResponse>(activityKey);
 
       const payer = me.data?.user ?? useAuth.getState().user;
+      let optimisticId: string | undefined;
 
       // Insert the new expense at the top of the list straight away (#375).
       // It carries `isOptimistic`, which the expense card renders dimmed with
-      // a "Saving…" badge until the invalidation refetch replaces it with the
-      // server's copy (or the rollback below removes it).
+      // a "Saving…" badge until the server response reconciles it (or the
+      // rollback below removes it).
       if (payer) {
         const detail = qc.getQueryData<GroupDetail>(qk.group(groupId));
         const memberById = new Map(
@@ -933,6 +933,7 @@ export function useCreateExpense(groupId: string) {
             memberById.get(userId) ??
             (payer.id === userId ? payer : undefined),
         });
+        optimisticId = optimisticExpense.id;
         qc.setQueriesData({ queryKey: expensesKey }, (old: unknown) =>
           insertOptimisticExpense(old, optimisticExpense)
         );
@@ -964,7 +965,7 @@ export function useCreateExpense(groupId: string) {
         return calculateOptimisticActivityList(old, optEvent);
       });
 
-      return { previousExpenses, previousBalances, previousActivity };
+      return { previousExpenses, previousBalances, previousActivity, optimisticId };
     },
     // On failure, revert back to saved snapshot and display error toast
     onError: (err, _variables, context) => {
@@ -982,8 +983,13 @@ export function useCreateExpense(groupId: string) {
       track("expense_create_failed", { errorCode: telemetryErrorCode(err) });
       handleApiError(err, "Failed to create expense. Balances and activity reverted.");
     },
-    // Confirm the expense landed on the server and notify the user.
-    onSuccess: (_data, vars) => {
+    // Confirm the expense landed on the server and reconcile the optimistic entry immediately.
+    onSuccess: (response, vars, context) => {
+      if (response?.expense) {
+        qc.setQueriesData({ queryKey: qk.expenses(groupId) }, (old: unknown) =>
+          reconcileOptimisticExpense(old, context?.optimisticId, response.expense)
+        );
+      }
       track("expense_created", { splitType: vars.splitType, participantCount: vars.shares.length });
       toast.success("Expense added successfully");
       // Keep the transaction history in sync alongside the group list so
@@ -1125,7 +1131,7 @@ export function useSettleExpense(groupId?: string) {
       return { previousExpenses, previousHistory };
     },
 
-    onError: (_err, _vars, context) => {
+    onError: (err, _vars, context) => {
       // Restore the exact pre-mutation snapshots on both the group list and
       // the cross-group history feed.
       for (const snapshot of [
@@ -1136,6 +1142,9 @@ export function useSettleExpense(groupId?: string) {
           qc.setQueryData(queryKey, queryData);
         }
       }
+      // The intent is requested before anything is signed, so nothing can
+      // have been sent yet.
+      notifySettlementMutationError(err);
     },
 
     onSettled: () => {
@@ -1156,7 +1165,10 @@ export function useBulkSettle(groupId: string) {
     mutationFn: (data: BulkSettleRequest) =>
       api.bulkSettleExpenses(groupId, data),
     onSuccess: (_data, vars) => track("bulk_settlement_submitted", { expenseCount: vars.expenseIds.length }),
-    onError: (err) => track("bulk_settlement_failed", { errorCode: telemetryErrorCode(err) }),
+    onError: (err) => {
+      track("bulk_settlement_failed", { errorCode: telemetryErrorCode(err) });
+      notifySettlementMutationError(err);
+    },
   });
 }
 
@@ -1164,6 +1176,9 @@ export function useCreateSettlement(groupId: string) {
   return useMutation({
     mutationFn: (data: CreateSettlementRequest) =>
       api.createSettlement(groupId, data),
+    // Requesting the intent signs nothing, so a failure here never needs the
+    // "may still go through" caution.
+    onError: (err) => notifySettlementMutationError(err),
   });
 }
 
@@ -1207,7 +1222,9 @@ export function useConfirmSettlement(groupId: string) {
       // Horizon directly and owns the messaging (#814); "failed" here would
       // contradict it.
       if (isAmbiguousSubmissionError(_error)) return;
-      toast.error("Settlement submission failed. Balances were restored.");
+      // A definite refusal (4xx, wallet, validation): the payment was not
+      // submitted. One toast id with the dialogs, so it never shows twice.
+      notifySettlementMutationError(_error);
     },
     onSuccess: (_data, vars) => {
       track("settlement_submitted", { status: _data.settlement.status });

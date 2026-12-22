@@ -10,6 +10,8 @@ export interface MobileDrawerProps {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** Optional supporting text, wired to the drawer via `aria-describedby`. */
+  description?: string;
   children: React.ReactNode;
   className?: string;
   /** Side from which the drawer slides in. Default "bottom" for mobile. */
@@ -22,6 +24,7 @@ export function MobileDrawer({
   open,
   onClose,
   title,
+  description,
   children,
   className,
   side = "bottom",
@@ -30,6 +33,7 @@ export function MobileDrawer({
   const drawerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const generatedTitleId = useId();
+  const descriptionId = useId();
 
   useDialogFocus({ open, onClose, panelRef: drawerRef, contentRef, dismissible });
 
@@ -86,6 +90,8 @@ export function MobileDrawer({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
+            aria-label={title ? undefined : "Dialog"}
+            aria-describedby={description ? descriptionId : undefined}
             // Focus is parked here when there is nothing to Tab to; a div
             // without tabIndex cannot receive it and the trap silently misses.
             tabIndex={-1}
@@ -117,6 +123,9 @@ export function MobileDrawer({
                 <h2 id={titleId} className="font-display text-sm uppercase tracking-widest pr-8">
                   {title}
                 </h2>
+                {description && (
+                  <p id={descriptionId} className="pt-1 text-xs text-ink/70">{description}</p>
+                )}
               </div>
             )}
 

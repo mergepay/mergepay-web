@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { LogoMark } from "./logo";
 import { SessionExpiryDialog } from "./session-expiry-dialog";
 import { useAuth as useAuthStore } from "@/lib/auth-store";
+import { markSessionExpired } from "@/lib/api";
 import { useTokenExpiry } from "@/hooks/useTokenExpiry";
 
 /**
@@ -17,19 +18,12 @@ import { useTokenExpiry } from "@/hooks/useTokenExpiry";
  * state this guard exists to avoid.
  */
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { token, restoring, logout } = useAuth();
+  const { token, restoring } = useAuth();
   const { replace } = useRouter();
   const sessionExpired = useAuthStore((s) => s.sessionExpired);
 
-  // Proactive, `exp`-claim-driven session timeout (#393): sign out right as
-  // the token expires even if no network call surfaces a 401. Defined with
-  // `logout` as a stable reference so the expiry timer never self-reschedules
-  // on unrelated re-renders.
-  useTokenExpiry({
-    onExpire: () => {
-      void logout().then(() => replace("/login"));
-    },
-  });
+  // Timer expiry and a rejected refresh share the same in-place SEP-10 dialog.
+  useTokenExpiry({ onExpire: markSessionExpired });
 
   useEffect(() => {
     // The expired flag owns the screen until the user re-signs. Redirecting
