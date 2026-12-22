@@ -74,7 +74,8 @@ const GroupMemberSchema = z.object({
   id: z.string(),
   groupId: z.string(),
   userId: z.string(),
-  role: RoleSchema,
+  // Older payloads predate roles; a member without one is a plain member (#778).
+  role: RoleSchema.default("member"),
   joinedAt: IsoDateStringSchema,
   user: UserSchema,
 });

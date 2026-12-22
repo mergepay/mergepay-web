@@ -11,6 +11,8 @@ import {
 import { api, getInviteByCode } from "./api";
 import { ApiRequestError, handleApiError } from "./errorHandler";
 import { notifySettlementMutationError } from "./settlementToasts";
+import { describeMutationError } from "./mutationErrors";
+import { withMemberRole } from "./group-utils";
 import { toast } from "sonner";
 import { isAmbiguousSubmissionError } from "./stellar/transactions";
 import { useAuth } from "./auth-store";
@@ -765,12 +767,33 @@ export function useArchiveGroup(groupId: string) {
   });
 }
 
+/**
+ * Change a member's role (#778). The new role shows at once: `onMutate`
+ * writes it into the cached group detail, `onError` restores the snapshot
+ * and says why in one toast, and `onSettled` lets the server's roster win.
+ */
 export function useUpdateMemberRole(groupId: string) {
+  const qc = useQueryClient();
   const invalidate = useInvalidator();
   return useMutation({
     mutationFn: ({ memberId, role }: { memberId: string; role: Role }) =>
       api.updateMemberRole(groupId, memberId, role),
-    onSuccess: () => invalidate(groupCacheKeys(groupId)),
+    onMutate: async ({ memberId, role }) => {
+      const key = qk.group(groupId);
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<GroupDetail>(key);
+      if (previous) qc.setQueryData<GroupDetail>(key, withMemberRole(previous, memberId, role));
+      return { previous };
+    },
+    onError: (err, _vars, context) => {
+      if (context?.previous) qc.setQueryData(qk.group(groupId), context.previous);
+      const reason = describeMutationError(err, "The role was not changed.");
+      if (reason.kind === "aborted") return;
+      toast.error("Couldn't change the role", {
+        description: `${reason.message} The previous role has been restored.`,
+      });
+    },
+    onSettled: () => invalidate(groupCacheKeys(groupId)),
   });
 }
 
