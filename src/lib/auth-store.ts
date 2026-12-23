@@ -9,6 +9,7 @@ export interface PersistedSession {
   publicKey: string;
   lastAuthenticatedAt: string | null;
   walletConnected: boolean | null;
+  lastWalletAddress?: string | null;
 }
 
 export type WalletConnectionErrorCode =
@@ -299,5 +300,6 @@ export function getPersistedSession(): PersistedSession | null {
     publicKey: state.user.stellarPublicKey,
     lastAuthenticatedAt: state.lastAuthenticatedAt,
     walletConnected: state.walletConnected,
+    lastWalletAddress: state.lastWalletAddress,
   };
 }
