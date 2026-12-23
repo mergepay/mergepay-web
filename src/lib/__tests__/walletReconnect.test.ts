@@ -4,7 +4,7 @@ import * as stellarLib from "@/lib/stellar";
 
 vi.mock("@/lib/stellar", () => ({
   isFreighterAvailable: vi.fn(),
-  getPublicKey: vi.fn(),
+  getAddress: vi.fn(),
 }));
 
 describe("tryReconnectLastWallet", () => {
@@ -25,14 +25,14 @@ describe("tryReconnectLastWallet", () => {
 
   it("returns address if current public key matches persisted address", async () => {
     vi.mocked(stellarLib.isFreighterAvailable).mockResolvedValue(true);
-    vi.mocked(stellarLib.getPublicKey).mockResolvedValue("G12345");
+    vi.mocked(stellarLib.getAddress).mockResolvedValue("G12345");
     const result = await tryReconnectLastWallet("G12345");
     expect(result).toBe("G12345");
   });
 
   it("returns null if current public key differs from persisted address", async () => {
     vi.mocked(stellarLib.isFreighterAvailable).mockResolvedValue(true);
-    vi.mocked(stellarLib.getPublicKey).mockResolvedValue("G99999");
+    vi.mocked(stellarLib.getAddress).mockResolvedValue("G99999");
     const result = await tryReconnectLastWallet("G12345");
     expect(result).toBeNull();
   });

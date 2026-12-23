@@ -171,6 +171,7 @@ export const useAuth = create<AuthState>()(
       activeWalletPublicKey: null,
       walletConnected: null,
       restoreStatus: "idle",
+      lastWalletAddress: null,
       sessionExpired: false,
       walletError: null,
       setSession: (token: string, user: User) => {
