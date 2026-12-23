@@ -92,6 +92,139 @@ export function AddExpenseDialog({
       memo: "",
     },
   });
+  const create = useCreateExpense();
+  const activeAsset = useAssetStore((s) => s.activeAsset);
+  const setActiveAsset = useAssetStore((s) => s.setActiveAsset);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
+  const [amountNotice, setAmountNotice] = useState<string | null>(null);
+  const [fiatCurrency, setFiatCurrency] = useState<SupportedFiatCurrency>("USD");
+  const [fiatAmount, setFiatAmount] = useState("");
+  const [rateOverride, setRateOverride] = useState("");
+  const [assetKey, setAssetKey] = useState(() => supportedAssetKey(activeAsset));
+  const [payerUserId, setPayerUserId] = useState(currentUserId);
+  const [splitType, setSplitType] = useState<SplitType>("equal");
+  const [memo, setMemo] = useState("");
+  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const [shares, setShares] = useState<ExpenseShareInput[]>(() => members.map((m) => ({ userId: m.userId, amount: "0" })));
+  const [customShares, setCustomShares] = useState<Record<string, string>>({});
+  const [percentages, setPercentages] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [step, setStep] = useState<"details" | "split">("details");
+  const offline = useOfflineStore((s) => s.offline);
+  const isDisconnected = useWalletDisconnected();
+  const draftKey = `mergepay_expense_draft_${groupId}`;
+  const { draft, saveDraft, clearDraft } = useLocalStorageDraft<any>(draftKey);
+
+  useEffect(() => {
+    if (draft && !title && !amount) {
+      if (draft.title) setTitle(draft.title);
+      if (draft.amount) setAmount(draft.amount);
+      if (draft.assetCode) setAssetKey(draft.assetCode);
+      if (draft.payerUserId) setPayerUserId(draft.payerUserId);
+      if (draft.splitType) setSplitType(draft.splitType);
+      if (draft.memo) setMemo(draft.memo);
+    }
+  }, [draft]);
+
+  useEffect(() => {
+    saveDraft({ title, amount, assetCode: assetKey, payerUserId, splitType, memo });
+  }, [title, amount, assetKey, payerUserId, splitType, memo, saveDraft]);
+
+  const totalAmount = parseFloat(amount) || 0;
+  const assetDecimals = getAssetDecimalPlaces(assetKey);
+
+  function handleAmountChange(val: string) {
+    const sanitized = sanitizePastedAmount(val);
+    const formatted = formatAmountInput(sanitized, assetDecimals);
+    setAmount(formatted);
+    const msg = amountSanitizeMessage(val, formatted, assetDecimals);
+    setAmountNotice(msg);
+  }
+
+  const calculatedShares = useMemo(() => {
+    if (splitType === "equal") {
+      const count = members.length;
+      const each = count > 0 ? totalAmount / count : 0;
+      return members.map((m) => ({ userId: m.userId, amount: each.toFixed(assetDecimals) }));
+    }
+    return shares;
+  }, [splitType, totalAmount, members, shares, assetDecimals]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (totalAmount <= 0) {
+      toast.error("Amount must be greater than zero");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const idempotencyKey = createIdempotencyKey();
+      await create.mutateAsync({
+        groupId,
+        title: title || "Untitled Expense",
+        amount: totalAmount,
+        assetCode: assetKey,
+        paidBy: payerUserId,
+        splitBetween: members.map((m) => m.userId),
+        memo: memo ? `${SETTLEMENT_MEMO_PREFIX}${memo}` : undefined,
+      }, {
+        onSuccess: () => {
+          clearDraft();
+          onClose();
+        }
+      });
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Add Expense"
+      description="Create a new shared expense for the group."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <Label>Title</Label>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dinner, Groceries..." />
+        </div>
+        <div>
+          <Label>Amount</Label>
+          <Input value={amount} onChange={(e) => handleAmountChange(e.target.value)} placeholder="0.00" />
+        </div>
+        <div className="flex justify-end gap-2 pt-4">
+          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={isSubmitting}>Save Expense</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function _unusedExpenseSchemaBackup() {
+  const expenseFormSchema = useMemo(
+    () => createExpenseFormSchema({ memberIds: members.map((m) => m.userId), supportedAssets: SETTLEMENT_ASSETS }),
+    [members]
+  );
+  const form = useForm<ExpenseFormValues>({
+    resolver: zodResolver(expenseFormSchema),
+    mode: "onChange",
+    defaultValues: {
+      title: "",
+      amount: "",
+      assetCode: "XLM",
+      payerUserId: currentUserId,
+      splitType: "equal",
+      shares: members.map((m) => ({ userId: m.userId, weight: 1 })),
+      memo: "",
+    },
+  });
   const create = useCreateExpense(groupId);
   const activeAsset = useAssetStore((s) => s.activeAsset);
   const setActiveAsset = useAssetStore((s) => s.setActiveAsset);

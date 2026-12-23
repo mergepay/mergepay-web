@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiFetch } from "@lib/api/client";
-import type { Expense, ExpenseInput } from "@lib/types";
+import { apiFetch } from "@/lib/api/client";
+import type { Expense, ExpenseInput, CreateSettlementRequest as SettlementInput } from "@/types";
 import { toast } from 'sonner';
 import { apiErrorFromResponse } from '@/lib/api';
 import { notifySettlementMutationError } from '@/lib/settlementToasts';
@@ -52,7 +52,7 @@ export function useCreateExpense() {
           avatarUrl: null,
           createdAt: new Date().toISOString(),
         },
-        shares: (newExpense.splitBetween ?? []).map((userId) => ({
+        shares: (newExpense.splitBetween ?? []).map((userId: string) => ({
           id: `share-${Math.random()}`,
           expenseId: `optimistic-expense-${optimisticId}`,
           userId,
