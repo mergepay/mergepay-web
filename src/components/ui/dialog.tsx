@@ -45,6 +45,17 @@ export const DialogTrigger = React.forwardRef<HTMLButtonElement, DialogTriggerPr
   }
 );
 
+export interface DialogProps {
+  id?: string;
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  description?: string;
+  children: React.ReactNode;
+  className?: string;
+  dismissible?: boolean;
+}
+
 export function Dialog({
   id,
   open,
@@ -58,7 +69,8 @@ export function Dialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  const titleId = useId();
+  const generatedTitleId = useId();
+  const titleId = title ? generatedTitleId : undefined;
   const descriptionId = useId();
 
   useDialogFocus({ open, onClose, panelRef: dialogRef, contentRef, dismissible });
@@ -88,22 +100,38 @@ export function Dialog({
           className
         )}
       >
-        <div className="shrink-0 flex items-center justify-between pb-4 border-b-2 border-ink">
-          <h2 id={titleId} className="font-display text-lg uppercase tracking-wider">
-            {title}
-          </h2>
-          {dismissible && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
-              aria-label={`Close ${title}`}
-              className="h-8 w-8 p-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        {title ? (
+          <div className="shrink-0 flex items-center justify-between pb-4 border-b-2 border-ink">
+            <h2 id={titleId} className="font-display text-lg uppercase tracking-wider">
+              {title}
+            </h2>
+            {dismissible && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onClose}
+                aria-label={`Close ${title}`}
+                className="h-8 w-8 p-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        ) : (
+          dismissible && (
+            <div className="absolute top-3 right-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onClose}
+                aria-label="Close modal"
+                className="h-8 w-8 p-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )
+        )}
 
         {description && (
           <p id={descriptionId} className="shrink-0 pt-2 text-sm text-ink/70">
