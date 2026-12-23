@@ -220,11 +220,11 @@ export function SettlementModal({
   // A signed payment is on its way to the ledger; closing now would hide the outcome.
   const locked = step === "submitting";
 
-  const close = useCallback(() => {
+  function close() {
     if (locked) return;
     cancelInFlight();
     onClose();
-  }, [locked, cancelInFlight, onClose]);
+  }
 
   function begin() {
     cancelInFlight();

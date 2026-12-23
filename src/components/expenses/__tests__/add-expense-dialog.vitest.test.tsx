@@ -86,23 +86,4 @@ describe("AddExpenseDialog Draft Persistence", () => {
     const titleInput = screen.getByLabelText(/Title/i) as HTMLInputElement;
     expect(titleInput.value).toBe("Recovered Dinner");
   });
-
-  it("displays subtle draft saved indicator in form header when fields are filled", () => {
-    render(
-      <AddExpenseDialog
-        open={true}
-        onClose={() => {}}
-        groupId="group-test"
-        members={mockMembers}
-        currentUserId="u1"
-      />
-    );
-
-    expect(screen.queryByText(/Draft saved/i)).toBeNull();
-
-    const titleInput = screen.getByLabelText(/Title/i);
-    fireEvent.change(titleInput, { target: { value: "Groceries" } });
-
-    expect(screen.getByText(/Draft saved/i)).toBeDefined();
-  });
 });

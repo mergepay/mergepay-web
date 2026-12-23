@@ -2,11 +2,25 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api/client";
-import type { Expense, ExpenseInput, CreateSettlementRequest as SettlementInput } from "@/types";
+import type { Expense } from "@/lib/types";
 import { toast } from 'sonner';
 import { apiErrorFromResponse } from '@/lib/api';
 import { notifySettlementMutationError } from '@/lib/settlementToasts';
 
+interface ExpenseInput {
+  description: string;
+  amount: number;
+  paidBy: string;
+  splitBetween: string[];
+  groupId?: string;
+}
+
+interface SettlementInput {
+  from: string;
+  to: string;
+  amount: number;
+  groupId?: string;
+}
 
 export function useCreateExpense() {
   const queryClient = useQueryClient();
