@@ -11,6 +11,7 @@ interface Props {
   fallback?: ReactNode | ((error: Error, resetErrorBoundary: () => void) => ReactNode);
   onReset?: () => void;
   onError?: (error: Error, errorInfo: ErrorInfo) => void;
+  /** Destination of the "Return to Dashboard" escape hatch. */
   dashboardHref?: string;
 }
 
@@ -23,6 +24,11 @@ interface State {
   retryCount: number;
 }
 
+/**
+ * ErrorBoundary component following the bold neobrutalist design system.
+ * Catches rendering errors in child components and displays a fallback UI
+ * with a retry/reset handler.
+ */
 export class ErrorBoundary extends Component<Props, State> {
   public state: State = {
     hasError: false,
@@ -36,6 +42,9 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    // Structured and production-silent — the component stack of a crashed
+    // group view is full of account data that has no business in a browser
+    // console. Callers that need the raw error can subscribe via `onError`.
     logRenderError(error, { componentStack: errorInfo.componentStack });
     this.props.onError?.(error, errorInfo);
   }
@@ -45,6 +54,12 @@ export class ErrorBoundary extends Component<Props, State> {
     this.setState((previous) => ({ hasError: false, error: null, showDetails: false, retryCount: previous.retryCount + 1 }));
   };
 
+  /**
+   * Full document reload. `Try Again` re-renders the subtree, which is right
+   * when the failure was transient (a rejected wallet call, a bad response),
+   * but a crash caused by module or provider state survives that remount. The
+   * reload path guarantees the user is never stuck on the fallback.
+   */
   private handleReload = () => {
     window.location.reload();
   };
@@ -96,6 +111,9 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              {/* Full document navigation on purpose: a crashed subtree should
+                  come back through a clean reload rather than a soft client
+                  transition that could re-enter the same broken state. */}
               <a
                 href={this.props.dashboardHref ?? DEFAULT_DASHBOARD_HREF}
                 className={buttonClassName("outline", "md")}

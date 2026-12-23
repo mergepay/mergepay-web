@@ -339,7 +339,6 @@ export interface SplitCalculation {
   /** Indices whose input could not be parsed. */
   invalidRows: number[];
   balance: SplitBalance;
-
 }
 
 const PLAIN_AMOUNT = /^\d+(?:\.\d{1,7})?$/;
@@ -492,7 +491,7 @@ export function evenSplitValues(
   const shares = allocateEqualRemainder(total, userIds.length);
   return userIds.map((userId, i) => ({
     userId,
-    amount: trimAmount(fromStroops(shares[i])),
+    amount: mode === "custom" ? trimAmount(fromStroops(shares[i])) : undefined,
   }));
 }
 

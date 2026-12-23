@@ -68,16 +68,6 @@ function DefaultExpenseRow({ expense }: { expense: Expense }) {
   );
 }
 
-import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-
-export function ExpenseListWrapper(props: ExpenseListProps) {
-  return (
-    <ErrorBoundary>
-      <ExpenseList {...props} />
-    </ErrorBoundary>
-  );
-}
-
 export function ExpenseList({
   expenses,
   className = "",

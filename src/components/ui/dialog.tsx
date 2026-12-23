@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRef, useId, useEffect } from "react";
+import { useRef, useId } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
@@ -62,20 +62,6 @@ export function Dialog({
   const descriptionId = useId();
 
   useDialogFocus({ open, onClose, panelRef: dialogRef, contentRef, dismissible });
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && dismissible) {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open, onClose, dismissible]);
 
   if (!open) return null;
 
