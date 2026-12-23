@@ -10,6 +10,7 @@ import { SessionTimeoutDialog } from "../../components/SessionTimeoutDialog";
 import { SessionExpiryDialog } from "../../components/session-expiry-dialog";
 import { useIdleSession } from "../../hooks/useIdleSession";
 import { useAuth } from "../../hooks/useAuth";
+import { WalletReconnectBanner } from "../../components/WalletReconnectBanner";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { logout, token } = useAuth();
@@ -64,6 +65,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           />
         ) : (
           <AuthGuard>
+            <WalletReconnectBanner />
             <AppShell>
               <ErrorBoundary>{children}</ErrorBoundary>
             </AppShell>
