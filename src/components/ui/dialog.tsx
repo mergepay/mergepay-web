@@ -7,18 +7,20 @@ import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { useDialogFocus } from "./useDialogFocus";
 
+
+
+
 export interface DialogProps {
   id?: string;
   open: boolean;
   onClose: () => void;
-  title: string;
+  title?: string;
   description?: string;
   children: React.ReactNode;
   className?: string;
   /** When false, backdrop clicks, Escape and the close button are disabled. */
   dismissible?: boolean;
 }
-
 export interface DialogTriggerProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   open: boolean;
@@ -45,16 +47,7 @@ export const DialogTrigger = React.forwardRef<HTMLButtonElement, DialogTriggerPr
   }
 );
 
-export interface DialogProps {
-  id?: string;
-  open: boolean;
-  onClose: () => void;
-  title?: string;
-  description?: string;
-  children: React.ReactNode;
-  className?: string;
-  dismissible?: boolean;
-}
+
 
 export function Dialog({
   id,
