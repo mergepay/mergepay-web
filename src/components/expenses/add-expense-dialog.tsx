@@ -117,7 +117,15 @@ export function AddExpenseDialog({
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submissionCooldown, setSubmissionCooldown] = useState(false);
   const submissionLock = useRef(false);
+  const cooldownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+    };
+  }, []);
 
   const { draft, isRestored, saveDraft, clearDraft, acknowledgeRestored } = useLocalStorageDraft(groupId);
 
@@ -204,7 +212,7 @@ export function AddExpenseDialog({
   const isOffline = !isOnline;
   // Offline no longer blocks recording an expense — it queues the draft. A
   // connected wallet is still required because the request needs the session.
-  const submitBlocked = walletDisconnected;
+  const submitBlocked = walletDisconnected || submissionCooldown;
 
   /**
    * Update the local field and the persisted preference together, so the
@@ -393,6 +401,7 @@ export function AddExpenseDialog({
 
     submissionLock.current = true;
     setSubmitting(true);
+    setSubmissionCooldown(true);
     try {
       // Final runtime gate on the exact payload about to be dispatched (#315):
       // this keeps the API contract check as a second boundary after the form
@@ -431,8 +440,13 @@ export function AddExpenseDialog({
       const msg = handleApiError(err, "Could not create expense", { silent: true });
       setSubmitError(msg);
     } finally {
-      submissionLock.current = false;
       setSubmitting(false);
+      if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+      cooldownTimer.current = setTimeout(() => {
+        submissionLock.current = false;
+        setSubmissionCooldown(false);
+        cooldownTimer.current = null;
+      }, 3000);
     }
   }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Component, type ErrorInfo, type ReactNode } from "react";
-import { RefreshCw, Wallet } from "lucide-react";
+import { RefreshCw, RotateCcw, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { logRenderError } from "@/lib/errorHandler";
@@ -9,6 +9,8 @@ import { logRenderError } from "@/lib/errorHandler";
 export interface WalletErrorFallbackProps {
   error: Error | null;
   onRetry?: () => void;
+  /** Reloads the page to drop any stale wallet state; defaults to a full reload. */
+  onReload?: () => void;
   className?: string;
 }
 
@@ -16,7 +18,8 @@ export interface WalletErrorFallbackProps {
  * Neobrutalist wallet error fallback component (#700).
  * Displays actionable recovery instructions for Freighter/Stellar connection failures.
  */
-export function WalletErrorFallback({ error, onRetry, className = "" }: WalletErrorFallbackProps) {
+export function WalletErrorFallback({ error, onRetry, onReload, className = "" }: WalletErrorFallbackProps) {
+  const reload = onReload ?? (() => window.location.reload());
   const isRejected =
     error?.message?.toLowerCase().includes("user declined") ||
     error?.message?.toLowerCase().includes("rejected");
@@ -62,6 +65,10 @@ export function WalletErrorFallback({ error, onRetry, className = "" }: WalletEr
           >
             Install / Unlock Freighter
           </a>
+          <Button onClick={reload} variant="outline" size="sm">
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            Reload page
+          </Button>
           {onRetry && (
             <Button onClick={onRetry} variant="primary" size="sm">
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />

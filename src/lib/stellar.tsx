@@ -40,6 +40,7 @@ import type { User } from "./types";
 import type { WalletBuildPhase } from "./walletSubmission";
 import type { WalletProbe } from "./walletReadiness";
 import type { WalletSnapshot } from "./walletSession";
+import { fetchHorizon } from "./fetchWithRetry";
 
 export const FREIGHTER_INSTALL_URL = "https://freighter.app";
 export const WALLET_CONNECTED_SESSION_KEY = "mergepay_wallet_connected";
@@ -68,7 +69,7 @@ export async function withTimeout<T>(
 }
 
 export async function hasTrustline(publicKey: string, assetCode: string, issuer: string): Promise<boolean> {
-  const response = await fetch(`${HORIZON_URL}/accounts/${encodeURIComponent(publicKey)}`);
+  const response = await fetchHorizon(`${HORIZON_URL}/accounts/${encodeURIComponent(publicKey)}`);
   if (response.status === 404) return false;
   if (!response.ok) throw new Error("Could not check the asset trustline");
   const account = (await response.json()) as { balances?: Array<{ asset_code?: string; asset_issuer?: string }> };
@@ -157,7 +158,7 @@ export function buildTrustlineXdr(publicKey: string, sequence: string, assetCode
 }
 
 export async function prepareTrustlineXdr(publicKey: string, assetCode: string, issuer: string): Promise<string> {
-  const response = await fetch(`${HORIZON_URL}/accounts/${encodeURIComponent(publicKey)}`);
+  const response = await fetchHorizon(`${HORIZON_URL}/accounts/${encodeURIComponent(publicKey)}`);
   if (!response.ok) throw new Error("Could not load the wallet sequence");
   const account = (await response.json()) as { sequence: string };
   return buildTrustlineXdr(publicKey, account.sequence, assetCode, issuer);

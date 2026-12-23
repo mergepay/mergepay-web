@@ -14,7 +14,7 @@
  * `getWalletAssets` degrades to an empty list for an unreadable account.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { getWalletAssets } from "@/lib/stellar";
 import type { TrustlineAsset } from "@/lib/types";
 import { queryRetry, queryRetryDelay } from "@/lib/queryClient";
@@ -24,8 +24,13 @@ export const WALLET_ASSET_BALANCES_QUERY_KEY = "wallet-asset-balances";
 /** Cache-window for balance snapshots, in ms. */
 export const WALLET_ASSET_BALANCES_STALE_TIME_MS = 30_000;
 
-export function useWalletAssetBalances(publicKey: string | null | undefined) {
-  const query = useQuery({
+/**
+ * The balances query, shared by this hook and the dashboard's parallel loader
+ * (`useDashboardData`, #800), so both observe one cache entry with the same
+ * options instead of fetching the same account twice.
+ */
+export function walletAssetBalancesQueryOptions(publicKey: string | null | undefined) {
+  return queryOptions<TrustlineAsset[], Error>({
     queryKey: [WALLET_ASSET_BALANCES_QUERY_KEY, publicKey],
     queryFn: () => getWalletAssets(publicKey as string),
     enabled: Boolean(publicKey),
@@ -33,6 +38,10 @@ export function useWalletAssetBalances(publicKey: string | null | undefined) {
     retry: queryRetry,
     retryDelay: queryRetryDelay,
   });
+}
+
+export function useWalletAssetBalances(publicKey: string | null | undefined) {
+  const query = useQuery(walletAssetBalancesQueryOptions(publicKey));
 
   return {
     /** One row per configured asset, or `undefined` while the first fetch runs. */

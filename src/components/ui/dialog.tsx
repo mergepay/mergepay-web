@@ -86,7 +86,6 @@ export function Dialog({
         className="fixed inset-0 bg-surface/60 backdrop-blur-sm transition-opacity"
         onClick={dismissible ? onClose : undefined}
         aria-hidden="true"
-        aria-label="Background"
       />
 
       {/* Dialog Window */}
@@ -97,7 +96,6 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        aria-label={title ? `Dialog: ${title}` : "Dialog"}
         tabIndex={-1}
         className={cn(
           "relative z-10 flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-2xl border-3 border-ink bg-paper p-4 sm:p-6 shadow-brutal outline-none max-h-[85vh] sm:max-h-[90vh]",
@@ -135,4 +133,22 @@ export function Dialog({
       </div>
     </div>
   );
+}
+
+export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("flex flex-col space-y-1.5 text-left", className)} {...props} />;
+}
+
+export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)} {...props} />
+  );
+}
+
+export function DialogTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
+  return <h2 className={cn("text-lg font-bold leading-none tracking-tight", className)} {...props} />;
+}
+
+export function DialogDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
+  return <p className={cn("text-sm text-muted-foreground", className)} {...props} />;
 }

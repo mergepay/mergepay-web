@@ -13,7 +13,7 @@ describe("AccessibleDialog (#635)", () => {
     });
   });
 
-  it("renders modal dialog semantics with aria-label and heading when title is provided", () => {
+  it("renders modal dialog semantics with labelled heading when title is provided", () => {
     render(
       <AccessibleDialog isOpen={true} onClose={vi.fn()} title="Settle Group Balance">
         <p>Confirm your Stellar transaction</p>
@@ -22,8 +22,19 @@ describe("AccessibleDialog (#635)", () => {
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(dialog).toHaveAttribute("aria-label", "Settle Group Balance");
-    expect(screen.getByText("Settle Group Balance")).toBeInTheDocument();
+    const labelledBy = dialog.getAttribute("aria-labelledby");
+    expect(labelledBy).toBeTruthy();
+    expect(document.getElementById(labelledBy!)).toHaveTextContent("Settle Group Balance");
+    expect(dialog).not.toHaveAttribute("aria-label");
+  });
+
+  it("provides an accessible name when no title is provided", () => {
+    render(
+      <AccessibleDialog isOpen={true} onClose={vi.fn()}>
+        <p>Body only</p>
+      </AccessibleDialog>
+    );
+    expect(screen.getByRole("dialog", { name: "Dialog" })).toBeInTheDocument();
   });
 
   it("invokes onClose when cancel event fires on a dismissible dialog", () => {

@@ -20,6 +20,7 @@ export type ShortcutId =
   | "show-help"
   | "command-palette"
   | "new-expense"
+  | "focus-search"
   | "switch-group"
   | "wallet-login";
 
@@ -44,6 +45,13 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
     singleKey: false,
   },
   { id: "new-expense", keys: ["N"], description: "Add an expense", where: "A group's page", singleKey: true },
+  {
+    id: "focus-search",
+    keys: ["/"],
+    description: "Search the list on this page",
+    where: "Pages with a search box",
+    singleKey: true,
+  },
   { id: "switch-group", keys: ["G"], description: "Switch group", where: "Signed-in pages", singleKey: true },
   { id: "wallet-login", keys: ["W"], description: "Connect Freighter wallet", where: "Sign-in page", singleKey: true },
 ];
@@ -90,6 +98,9 @@ export function matchShortcut(event: ShortcutKeyEvent): ShortcutId | null {
   if (event.repeat || event.isComposing) return null;
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
   if (event.key === "?") return "show-help";
+  // Matched on the character, not the physical key: on layouts where "/"
+  // needs Shift (e.g. German Shift+7) the press still means "search".
+  if (event.key === "/") return "focus-search";
   if (event.shiftKey) return null;
   switch (event.key.toLowerCase()) {
     case "n":
@@ -147,6 +158,28 @@ export function runShortcut(id: ShortcutId): boolean {
   if (!handler) return false;
   handler();
   return true;
+}
+
+// --- search fields ----------------------------------------------------------
+
+/** Marks a search box the "/" shortcut can focus. */
+export const SEARCH_FIELD_ATTRIBUTE = "data-shortcut-search";
+
+/**
+ * Focus (and select) the first enabled, visible search box on the page, in
+ * document order, so "/" lands on the main list's search even when a page
+ * renders more than one. Returns false when there is none to focus.
+ */
+export function focusFirstSearchField(root: ParentNode = document): boolean {
+  const fields = root.querySelectorAll<HTMLInputElement>(`[${SEARCH_FIELD_ATTRIBUTE}]`);
+  for (const field of fields) {
+    if (field.disabled || field.closest("[hidden], [inert]")) continue;
+    field.focus();
+    if (document.activeElement !== field) continue;
+    field.select?.();
+    return true;
+  }
+  return false;
 }
 
 /** Subscribe to registry changes (the cheat sheet shows what's available now). */

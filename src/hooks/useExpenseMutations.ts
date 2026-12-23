@@ -30,6 +30,7 @@ import {
   useMe,
 } from "@/lib/queries";
 import { handleApiError } from "@/lib/errorHandler";
+import { notifySettlementMutationError } from "@/lib/settlementToasts";
 import { useAuth } from "@/lib/auth-store";
 import {
   calculateOptimisticActivityList,
@@ -263,7 +264,9 @@ export function useSettleBalanceMutation(groupId: string) {
           qc.setQueryData(queryKey, queryData);
         }
       }
-      handleApiError(err, "Settlement failed. Balances rolled back.");
+      // The optimistic balances are rolled back above; the toast says why the
+      // settlement failed in the same words as every other settlement path.
+      notifySettlementMutationError(err);
     },
 
     onSuccess: (data) => {

@@ -28,6 +28,8 @@ export interface AccessibleDialogProps {
   onClose: () => void;
   /** Accessible name for the dialog (rendered via the internal heading). */
   title?: string;
+  /** Optional supporting text, wired to the dialog via `aria-describedby`. */
+  description?: string;
   /** Disable Escape/backdrop dismissal, e.g. for destructive flows. */
   dismissible?: boolean;
   children: React.ReactNode;
@@ -38,6 +40,7 @@ export function AccessibleDialog({
   isOpen,
   onClose,
   title,
+  description,
   dismissible = true,
   children,
   className,
@@ -46,6 +49,7 @@ export function AccessibleDialog({
   const wasOpenRef = useRef(false);
   const stackId = useId();
   const titleId = useId();
+  const descriptionId = useId();
 
   // `showModal()` makes the page inert but does not stop it scrolling behind
   // the backdrop; share the app's reference-counted lock so stacked overlays
@@ -147,7 +151,8 @@ export function AccessibleDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
-      aria-label={title}
+      aria-label={title ? undefined : "Dialog"}
+      aria-describedby={description ? descriptionId : undefined}
       onKeyDown={(e) => {
         if (e.key === "Tab") {
           // Wrap Tab/Shift+Tab inside the dialog (#1024).
@@ -200,6 +205,9 @@ export function AccessibleDialog({
     >
       {title && (
         <h2 id={titleId} className="shrink-0 font-display text-lg uppercase tracking-tight">{title}</h2>
+      )}
+      {description && (
+        <p id={descriptionId} className="shrink-0 pt-2 text-sm text-ink/70">{description}</p>
       )}
       <div className="flex-1 overflow-y-auto">
         {children}
