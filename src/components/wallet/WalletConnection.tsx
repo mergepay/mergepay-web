@@ -28,8 +28,8 @@ export function WalletConnection({
   size = "md",
 }: WalletConnectionProps) {
   const { login } = useAuth();
-  const lastWalletAddress = useWalletStore((s) => s.lastWalletAddress);
-  const setLastWalletAddress = useWalletStore((s) => s.setLastWalletAddress);
+  const lastWalletAddress = useAuthStore((s: any) => s.lastWalletAddress);
+  const setLastWalletAddress = useAuthStore((s: any) => s.setLastWalletAddress);
   const walletError = useAuthStore((s) => s.walletError);
   const setWalletError = useAuthStore((s) => s.setWalletError);
   const clearWalletError = useAuthStore((s) => s.clearWalletError);
