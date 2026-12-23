@@ -13,7 +13,10 @@ export function useLocalStorageDraft<T>({
 }: UseLocalStorageDraftOptions<T>) {
   const [draft, setDraft] = useState<T>(defaultValue);
   const [isRestored, setIsRestored] = useState(false);
-  const isInitialMount = useRef(true);
+  // Callers usually pass an inline object; keep it in a ref so a fresh literal
+  // on every render does not retrigger the restore effect (render loop).
+  const defaultRef = useRef(defaultValue);
+  defaultRef.current = defaultValue;
 
   // Load from localStorage on mount or key change
   useEffect(() => {
@@ -29,9 +32,9 @@ export function useLocalStorageDraft<T>({
       }
     } catch {
       // Corrupted storage or security error fallback to default
-      setDraft(defaultValue);
+      setDraft(defaultRef.current);
     }
-  }, [key, enabled, defaultValue]);
+  }, [key, enabled]);
 
   // Save draft to localStorage whenever draft changes (after initial mount)
   const saveDraft = useCallback(
@@ -48,7 +51,7 @@ export function useLocalStorageDraft<T>({
   );
 
   const clearDraft = useCallback(() => {
-    setDraft(defaultValue);
+    setDraft(defaultRef.current);
     setIsRestored(false);
     if (typeof window === "undefined") return;
     try {
@@ -56,7 +59,7 @@ export function useLocalStorageDraft<T>({
     } catch {
       // Ignore errors
     }
-  }, [key, defaultValue]);
+  }, [key]);
 
   const acknowledgeRestored = useCallback(() => {
     setIsRestored(false);
