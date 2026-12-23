@@ -482,14 +482,14 @@ export function AddExpenseDialog({
       open={open}
       onClose={onClose}
       title={
-        <span className="flex items-center justify-between w-full pr-6">
+        <div className="flex items-center justify-between w-full pr-6">
           <span>Add Expense</span>
           {(title || amount || description || memo) && (
             <span className="text-xs font-mono bg-butter text-ink px-2 py-0.5 rounded-full border border-ink shadow-brutal-xs">
               Draft saved
             </span>
           )}
-        </span>
+        </div>
       }
       description="Create a new shared expense for this group."
       dismissible={!pending}

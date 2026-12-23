@@ -1,8 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "@/lib/api/client";
-import type { Expense } from "@/lib/types";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "@lib/api/client";
+import type { Expense, ExpenseInput } from "@lib/types";
 import { toast } from 'sonner';
 import { apiErrorFromResponse } from '@/lib/api';
 import { notifySettlementMutationError } from '@/lib/settlementToasts';
