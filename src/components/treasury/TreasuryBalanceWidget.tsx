@@ -37,6 +37,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Money } from "@/components/amount";
+import { QueryErrorState } from "@/components/ui/query-state";
+import { SkeletonBoundary, ListSkeleton } from "@/components/ui/skeleton";
 import { useWalletAssetBalances } from "@/hooks/useWalletAssetBalances";
 import { useCurrencyRates } from "@/hooks/useCurrencyRates";
 import { useFiatPreference } from "@/lib/fiat-preference";
@@ -131,31 +133,19 @@ export function TreasuryBalanceWidget({ className }: { className?: string }) {
         )}
 
         {isLoading && (
-          <p className="text-sm text-ink/60" role="status">
-            Loading wallet balances…
-          </p>
+          <>
+            <p className="sr-only" role="status">Loading wallet balances…</p>
+            <ListSkeleton rows={2} variant="balance" />
+          </>
         )}
 
         {isError && !isLoading && (
-          <div
-            role="alert"
-            className="rounded-xl border-3 border-ink bg-flamingo-pale p-3.5 text-xs"
-          >
-            <p className="flex items-center gap-2 font-bold">
-              <AlertTriangle className="h-4 w-4" /> Could not load balances.
-            </p>
-            <p className="mt-1 text-ink/70">
-              The network may be unavailable — try again in a moment.
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              className="mt-2"
-              onClick={() => void refetch()}
-            >
-              Retry
-            </Button>
-          </div>
+          <QueryErrorState
+            title="Could not load balances"
+            description="The network may be unavailable — try again in a moment."
+            onRetry={() => void refetch()}
+            icon={<AlertTriangle className="h-4 w-4" />}
+          />
         )}
 
         {!isLoading && !isError && summaries.length === 0 && (

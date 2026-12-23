@@ -75,6 +75,23 @@ export function AddExpenseDialog({
   members: GroupMember[];
   currentUserId: string;
 }) {
+  const expenseFormSchema = useMemo(
+    () => createExpenseFormSchema({ memberIds: members.map((m) => m.userId), supportedAssets: SETTLEMENT_ASSETS }),
+    [members]
+  );
+  const form = useForm<ExpenseFormValues>({
+    resolver: zodResolver(expenseFormSchema),
+    mode: "onChange",
+    defaultValues: {
+      title: "",
+      amount: "",
+      assetCode: "XLM",
+      payerUserId: currentUserId,
+      splitType: "equal",
+      shares: members.map((m) => ({ userId: m.userId, weight: 1 })),
+      memo: "",
+    },
+  });
   const create = useCreateExpense(groupId);
   const activeAsset = useAssetStore((s) => s.activeAsset);
   const setActiveAsset = useAssetStore((s) => s.setActiveAsset);
@@ -100,7 +117,15 @@ export function AddExpenseDialog({
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submissionCooldown, setSubmissionCooldown] = useState(false);
   const submissionLock = useRef(false);
+  const cooldownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+    };
+  }, []);
 
   const { draft, isRestored, saveDraft, clearDraft, acknowledgeRestored } = useLocalStorageDraft(groupId);
 
@@ -187,7 +212,7 @@ export function AddExpenseDialog({
   const isOffline = !isOnline;
   // Offline no longer blocks recording an expense — it queues the draft. A
   // connected wallet is still required because the request needs the session.
-  const submitBlocked = walletDisconnected;
+  const submitBlocked = walletDisconnected || submissionCooldown;
 
   /**
    * Update the local field and the persisted preference together, so the
@@ -285,6 +310,7 @@ export function AddExpenseDialog({
   );
 
   const {
+    register,
     handleSubmit: handleValidatedSubmit,
     reset: resetValidatedForm,
     formState: { isSubmitting: isValidatingOrSubmitting },
@@ -373,6 +399,7 @@ export function AddExpenseDialog({
 
     submissionLock.current = true;
     setSubmitting(true);
+    setSubmissionCooldown(true);
     try {
       // Final runtime gate on the exact payload about to be dispatched (#315):
       // this keeps the API contract check as a second boundary after the form
@@ -411,8 +438,13 @@ export function AddExpenseDialog({
       const msg = handleApiError(err, "Could not create expense", { silent: true });
       setSubmitError(msg);
     } finally {
-      submissionLock.current = false;
       setSubmitting(false);
+      if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+      cooldownTimer.current = setTimeout(() => {
+        submissionLock.current = false;
+        setSubmissionCooldown(false);
+        cooldownTimer.current = null;
+      }, 3000);
     }
   }
 
@@ -475,6 +507,8 @@ export function AddExpenseDialog({
 
         <div>
           <Label htmlFor="expense-title">Title</Label>
+          <input type="hidden" {...register("payerUserId")} />
+          <input type="hidden" {...register("assetCode")} />
           <Input
             id="expense-title"
             value={title}
@@ -483,9 +517,13 @@ export function AddExpenseDialog({
             placeholder="e.g. Dinner at Terra Kulture"
             aria-invalid={getError("title") ? true : undefined}
             aria-describedby={getError("title") ? "expense-title-error" : undefined}
-            className={getError("title") ? "border-flamingo" : undefined}
+            className={getError("title") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
-          <FieldError id="expense-title-error">{getError("title")}</FieldError>
+          {getError("title") && (
+            <p id="expense-title-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
+              {getError("title")}
+            </p>
+          )}
         </div>
         <div>
           <Label htmlFor="expense-description">Description (optional)</Label>
@@ -501,11 +539,13 @@ export function AddExpenseDialog({
             aria-describedby={getError("description")
               ? "expense-description-error"
               : "expense-description-hint"}
-            className={getError("description") ? "border-flamingo" : undefined}
+            className={getError("description") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
-          <FieldError id="expense-description-error">
-            {getError("description")}
-          </FieldError>
+          {getError("description") && (
+            <p id="expense-description-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
+              {getError("description")}
+            </p>
+          )}
           <p id="expense-description-hint" className="mt-1 text-xs text-ink/60">
             Optional details, up to 500 characters.
           </p>
@@ -624,9 +664,13 @@ export function AddExpenseDialog({
             placeholder="0.00"
             aria-invalid={getError("amount") ? true : undefined}
             aria-describedby={getError("amount") ? "expense-amount-error" : undefined}
-            className={getError("amount") ? "border-flamingo" : undefined}
+            className={getError("amount") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
-          <FieldError id="expense-amount-error">{getError("amount")}</FieldError>
+          {getError("amount") && (
+            <p id="expense-amount-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
+              {getError("amount")}
+            </p>
+          )}
           {amountNotice && !getError("amount") && (
             <p id="expense-amount-notice" className="mt-1 text-xs text-ink/70 font-body" aria-live="polite">
               {amountNotice}
@@ -648,13 +692,14 @@ export function AddExpenseDialog({
             placeholder={`${SETTLEMENT_MEMO_PREFIX}dinner-1a2b`}
             aria-describedby="expense-memo-hint"
             aria-invalid={getError("memo") ? true : undefined}
-            className={getError("memo") ? "border-flamingo" : undefined}
+            className={getError("memo") ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           />
-          {getError("memo") ? (
-            <p id="expense-memo-hint" className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+          {getError("memo") && (
+            <p id="expense-memo-hint" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
               {getError("memo")}
             </p>
-          ) : (
+          )}
+          {!getError("memo") && (
             <p id="expense-memo-hint" className="mt-1 text-xs text-ink/60">
               Reconciliation tag recorded on-chain. Format: {SETTLEMENT_MEMO_PREFIX} followed by letters,
               numbers, hyphens, or underscores (28 bytes max).
@@ -671,7 +716,7 @@ export function AddExpenseDialog({
             onBlur={() => markTouched("assetCode")}
             aria-invalid={assetError ? true : undefined}
             aria-describedby={assetError ? "expense-asset-error" : undefined}
-            className={assetError ? "border-flamingo" : undefined}
+            className={assetError ? "border-3 border-ink bg-flamingo-pale text-ink" : undefined}
           >
             {SUPPORTED_ASSET_CODES.map((code) => (
               <option key={code} value={code}>
@@ -680,7 +725,7 @@ export function AddExpenseDialog({
             ))}
           </Select>
           {assetError && (
-            <p id="expense-asset-error" className="mt-1 text-xs font-bold text-flamingo-dark" role="alert">
+            <p id="expense-asset-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
               {assetError}
             </p>
           )}
@@ -699,7 +744,11 @@ export function AddExpenseDialog({
           onChange={handleSplitChange}
         />
 
-        <FieldError id="expense-shares-error" badge="Split">{getError("shares")}</FieldError>
+        {getError("shares") && (
+          <p id="expense-shares-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
+            {getError("shares")}
+          </p>
+        )}
 
         <CurrencyTicker assetCode={asset.code} amount={amount || undefined} />
 
@@ -719,7 +768,7 @@ export function AddExpenseDialog({
         />
 
         <div className="flex justify-end gap-2 pt-4">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
           <Button type="submit" loading={pending} disabled={submitBlocked || !isFormValid || pending} data-testid="add-expense-confirm">

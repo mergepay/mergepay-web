@@ -11,6 +11,7 @@
 import { HORIZON_URL, XLM_ASSET, SETTLEMENT_ASSETS, getUsdcAssetForNetwork } from "./constants";
 import type { StellarNetwork } from "./types";
 import { toStroops, MAX_DECIMAL_PLACES } from "./money";
+import { fetchHorizon } from "./fetchWithRetry";
 
 export type UsdcTrustlineStatusKind =
   | "confirmed_trusted"
@@ -164,7 +165,7 @@ export async function fetchHorizonAccountBalances(
   if (!publicKey || publicKey.trim() === "") return [];
 
   try {
-    const res = await fetch(`${HORIZON_URL}/accounts/${encodeURIComponent(publicKey)}`);
+    const res = await fetchHorizon(`${HORIZON_URL}/accounts/${encodeURIComponent(publicKey)}`);
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data.balances) ? data.balances : [];
@@ -196,7 +197,7 @@ export async function checkUsdcTrustlineStatus(
 
   try {
     const horizonUrl = network === "testnet" ? "https://horizon-testnet.stellar.org" : HORIZON_URL;
-    const res = await fetch(`${horizonUrl}/accounts/${encodeURIComponent(publicKey.trim())}`);
+    const res = await fetchHorizon(`${horizonUrl}/accounts/${encodeURIComponent(publicKey.trim())}`);
 
     if (res.status === 404) {
       return {

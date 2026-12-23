@@ -84,7 +84,7 @@ export const expenseFormSchema = z
     description: z
       .string()
       .trim()
-      .regex(/^[^\u0000-\u001f\u007f]*$/, "Description must not contain control characters")
+      .refine((value) => !hasControlCharacters(value), "Description must not contain control characters")
       .transform(sanitizeText)
       .pipe(
         z

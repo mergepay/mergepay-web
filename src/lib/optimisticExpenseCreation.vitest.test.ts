@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   OPTIMISTIC_EXPENSE_PREFIX,
-  isOptimisticExpenseId,
   buildOptimisticExpense,
+  calculateOptimisticBalances,
   insertOptimisticExpense,
+  isOptimisticExpenseId,
   removeOptimisticExpense,
+  shareAmountForRequest,
 } from "./optimistic";
-import type { CreateExpenseRequest, Expense, User } from "./types";
+import type {
+  BalancesResponse,
+  CreateExpenseRequest,
+  Expense,
+  User,
+} from "./types";
 
 const mockUser: User = {
   id: "user-1",
@@ -122,5 +129,93 @@ describe("Optimistic UI updates for expense creation using React Query (#710)", 
     const rolledBack = removeOptimisticExpense(inserted, optimistic.id);
     expect(rolledBack.pages[0].expenses).toHaveLength(1);
     expect(rolledBack.pages[0].expenses[0].id).toBe("page-1-exp-1");
+  });
+});
+
+describe("Optimistic balances for expense creation (#1063)", () => {
+  const balances: BalancesResponse = {
+    balances: [
+      { userId: "user-1", user: mockUser, net: "10", assetCode: "USDC" },
+      {
+        userId: "user-2",
+        user: { ...mockUser, id: "user-2" },
+        net: "-10",
+        assetCode: "USDC",
+      },
+      {
+        userId: "user-3",
+        user: { ...mockUser, id: "user-3" },
+        net: "0",
+        assetCode: "USDC",
+      },
+    ],
+    suggestions: [],
+  };
+
+  const netOf = (data: BalancesResponse, userId: string) =>
+    data.balances.find((balance) => balance.userId === userId)?.net;
+
+  it("moves the payer and participants immediately for an equal split", () => {
+    const next = calculateOptimisticBalances(balances, mockRequest, "user-1");
+
+    expect(netOf(next, "user-1")).toBe("25");
+    expect(netOf(next, "user-2")).toBe("-25");
+    expect(netOf(next, "user-3")).toBe("0");
+  });
+
+  it("distributes leftover stroops without changing the total", () => {
+    const request: CreateExpenseRequest = {
+      ...mockRequest,
+      amount: "0.0000003",
+      shares: [{ userId: "user-1" }, { userId: "user-2" }],
+    };
+
+    expect(shareAmountForRequest(request, 0)).toBe("0.0000002");
+    expect(shareAmountForRequest(request, 1)).toBe("0.0000001");
+
+    const next = calculateOptimisticBalances(balances, request, "user-1");
+    expect(netOf(next, "user-1")).toBe("10.0000001");
+    expect(netOf(next, "user-2")).toBe("-10.0000001");
+  });
+
+  it("uses custom and percentage allocations when provided", () => {
+    const custom = calculateOptimisticBalances(
+      balances,
+      {
+        ...mockRequest,
+        splitType: "custom",
+        shares: [
+          { userId: "user-1", amount: "10" },
+          { userId: "user-2", amount: "20" },
+        ],
+      },
+      "user-1"
+    );
+    expect(netOf(custom, "user-1")).toBe("30");
+    expect(netOf(custom, "user-2")).toBe("-30");
+
+    const percentage = calculateOptimisticBalances(
+      balances,
+      {
+        ...mockRequest,
+        splitType: "percentage",
+        shares: [
+          { userId: "user-1", percent: 25 },
+          { userId: "user-2", percent: 75 },
+        ],
+      },
+      "user-1"
+    );
+    expect(netOf(percentage, "user-1")).toBe("32.5");
+    expect(netOf(percentage, "user-2")).toBe("-32.5");
+  });
+
+  it("leaves the cache untouched when there is nothing to allocate", () => {
+    expect(
+      calculateOptimisticBalances(balances, { ...mockRequest, amount: "0" }, "user-1")
+    ).toBe(balances);
+    expect(
+      calculateOptimisticBalances(balances, { ...mockRequest, shares: [] }, "user-1")
+    ).toBe(balances);
   });
 });

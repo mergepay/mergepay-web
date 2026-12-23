@@ -2,6 +2,7 @@ import * as React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { Dialog } from "./dialog";
+import { ConfirmDialog } from "./confirm-dialog";
 import { dialogStack } from "@/lib/dialog";
 
 describe("Dialog Primitive Accessibility & Focus Trapping", () => {
@@ -183,4 +184,95 @@ describe("Dialog Primitive Accessibility & Focus Trapping", () => {
     expect(screen.getByRole("button", { name: "Visible action" })).toHaveFocus();
   });
 
+  it("marks background siblings inert and aria-hidden while open and restores them on close", () => {
+    const { rerender } = render(
+      <div>
+        <main data-testid="background-main">Page content</main>
+        <Dialog open={true} onClose={() => {}} title="Inert test">
+          <button type="button">Inside</button>
+        </Dialog>
+      </div>
+    );
+
+    const bg = screen.getByTestId("background-main");
+    expect(bg).toHaveAttribute("inert");
+    expect(bg).toHaveAttribute("aria-hidden", "true");
+
+    rerender(
+      <div>
+        <main data-testid="background-main">Page content</main>
+        <Dialog open={false} onClose={() => {}} title="Inert test">
+          <button type="button">Inside</button>
+        </Dialog>
+      </div>
+    );
+
+    expect(bg).not.toHaveAttribute("inert");
+    expect(bg).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("keeps background inert until the last stacked dialog closes", () => {
+    const { rerender } = render(
+      <div>
+        <main data-testid="stacked-bg">Main</main>
+        <Dialog open={true} onClose={() => {}} title="First">
+          <button type="button">First action</button>
+        </Dialog>
+        <Dialog open={true} onClose={() => {}} title="Second">
+          <button type="button">Second action</button>
+        </Dialog>
+      </div>
+    );
+
+    const bg = screen.getByTestId("stacked-bg");
+    expect(bg).toHaveAttribute("inert");
+    expect(bg).toHaveAttribute("aria-hidden", "true");
+
+    rerender(
+      <div>
+        <main data-testid="stacked-bg">Main</main>
+        <Dialog open={true} onClose={() => {}} title="First">
+          <button type="button">First action</button>
+        </Dialog>
+        <Dialog open={false} onClose={() => {}} title="Second">
+          <button type="button">Second action</button>
+        </Dialog>
+      </div>
+    );
+
+    expect(bg).toHaveAttribute("inert");
+    expect(bg).toHaveAttribute("aria-hidden", "true");
+
+    rerender(
+      <div>
+        <main data-testid="stacked-bg">Main</main>
+        <Dialog open={false} onClose={() => {}} title="First">
+          <button type="button">First action</button>
+        </Dialog>
+        <Dialog open={false} onClose={() => {}} title="Second">
+          <button type="button">Second action</button>
+        </Dialog>
+      </div>
+    );
+
+    expect(bg).not.toHaveAttribute("inert");
+    expect(bg).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("blocks Escape dismissal on ConfirmDialog while busy", () => {
+    const onCancel = vi.fn();
+    render(
+      <ConfirmDialog
+        open={true}
+        title="Delete expense"
+        description="Are you sure?"
+        busy={true}
+        onConfirm={() => {}}
+        onCancel={onCancel}
+      />
+    );
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onCancel).not.toHaveBeenCalled();
+  });
 });

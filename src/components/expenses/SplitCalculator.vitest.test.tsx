@@ -101,3 +101,51 @@ describe("SplitCalculator", () => {
     expect(screen.getByTestId("split-status")).toHaveTextContent("Enter the expense amount to see each share.");
   });
 });
+
+describe("SplitCalculator keyboard grid (#806)", () => {
+  it("exposes the participant rows as a labelled grid with column headers", () => {
+    renderCalculator();
+    const grid = screen.getByRole("grid", { name: "Split between participants" });
+    expect(grid).toHaveAttribute("aria-rowcount", "3");
+    expect(grid).toHaveAttribute("aria-colcount", "2");
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Participant", "Share"]);
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+  });
+
+  it("is a single tab stop", () => {
+    renderCalculator();
+    fireEvent.click(screen.getByRole("radio", { name: "Exact amounts" }));
+    const stops = Array.from(
+      screen.getByRole("grid").querySelectorAll<HTMLElement>("[data-grid-cell]")
+    ).filter((el) => el.getAttribute("tabindex") === "0");
+    expect(stops).toHaveLength(1);
+    expect(screen.getByLabelText("Ada").getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("moves between participants' amount fields with ↑/↓", () => {
+    renderCalculator();
+    fireEvent.click(screen.getByRole("radio", { name: "Exact amounts" }));
+    const ada = screen.getByLabelText("Ada");
+    const ben = screen.getByLabelText("Ben");
+    act(() => ada.focus());
+    fireEvent.keyDown(ada, { key: "ArrowDown" });
+    expect(ben).toHaveFocus();
+    expect(ben.getAttribute("tabindex")).toBe("0");
+    fireEvent.keyDown(ben, { key: "ArrowUp" });
+    expect(ada).toHaveFocus();
+  });
+
+  it("keeps ←/→ for the caret until the edge of the value", () => {
+    renderCalculator();
+    fireEvent.click(screen.getByRole("radio", { name: "Exact amounts" }));
+    const ada = screen.getByLabelText("Ada") as HTMLInputElement;
+    fireEvent.change(ada, { target: { value: "60" } });
+    act(() => ada.focus());
+    ada.setSelectionRange(1, 1);
+    fireEvent.keyDown(ada, { key: "ArrowRight" });
+    expect(ada).toHaveFocus();
+    ada.setSelectionRange(2, 2);
+    fireEvent.keyDown(ada, { key: "ArrowRight" });
+    expect(screen.getByTestId("split-share-a")).toHaveFocus();
+  });
+});

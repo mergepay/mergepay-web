@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { hasTrustline, prepareTrustlineXdr, signXdr } from "@/lib/stellar";
-import { useSettleGroupMutation } from "@/lib/settlement/use-settlement-mutation";
 
 export function TrustlineGate({ publicKey, assetCode, issuer, children }: { publicKey: string; assetCode: string; issuer: string | null; children: ReactNode }) {
   const [present, setPresent] = useState<boolean | null>(null);

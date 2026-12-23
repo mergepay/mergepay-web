@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { apiErrorFromResponse } from '@/lib/api';
+import { notifySettlementMutationError } from '@/lib/settlementToasts';
 
 interface ExpenseInput {
   description: string;
@@ -87,7 +89,9 @@ export function useSettleBalance() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(settlement),
       });
-      if (!res.ok) throw new Error('Failed to settle balance');
+      // Carry the API's status and reason, so the toast can tell a refusal
+      // from a dropped connection instead of one fixed sentence.
+      if (!res.ok) throw await apiErrorFromResponse(res);
       return res.json();
     },
     onSuccess: () => {
@@ -95,8 +99,8 @@ export function useSettleBalance() {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
       toast.success('Settlement recorded successfully!');
     },
-    onError: () => {
-      toast.error('Failed to process settlement. Please try again.');
+    onError: (err) => {
+      notifySettlementMutationError(err);
     },
   });
 }
