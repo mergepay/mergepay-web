@@ -17,7 +17,11 @@
 import { Input, Label, FieldHint, FormError } from "@/components/ui/input";
 import { isBlockedDecimalKey, isTypableAmount } from "@/lib/expenseValidation";
 import type { AnchorSessionKind } from "@/lib/types";
-import type { AnchorTransferFieldErrors } from "@/lib/validations/anchor";
+import {
+  formatAnchorMemoInput,
+  formatStellarDestinationInput,
+  type AnchorTransferFieldErrors,
+} from "@/lib/validations/anchor";
 
 export interface AnchorTransferValues {
   amount: string;
@@ -133,7 +137,9 @@ export function AnchorTransferFields({
           placeholder="G… 56-character Stellar public key"
           className="font-mono text-sm"
           value={values.destination}
-          onChange={(event) => update("destination", event.target.value)}
+          onChange={(event) =>
+            update("destination", formatStellarDestinationInput(event.target.value))
+          }
           aria-invalid={errors.destination ? true : undefined}
           aria-describedby={
             errors.destination
@@ -161,7 +167,7 @@ export function AnchorTransferFields({
           placeholder="e.g. rent-september"
           className="font-mono text-sm"
           value={values.memo}
-          onChange={(event) => update("memo", event.target.value)}
+          onChange={(event) => update("memo", formatAnchorMemoInput(event.target.value))}
           aria-invalid={errors.memo ? true : undefined}
           aria-describedby={errors.memo ? `${memoId}-error` : `${memoId}-hint`}
         />
