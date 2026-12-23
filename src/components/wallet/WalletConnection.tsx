@@ -28,6 +28,8 @@ export function WalletConnection({
   size = "md",
 }: WalletConnectionProps) {
   const { login } = useAuth();
+  const lastWalletAddress = useAuthStore((s: any) => s.lastWalletAddress);
+  const setLastWalletAddress = useAuthStore((s: any) => s.setLastWalletAddress);
   const walletError = useAuthStore((s) => s.walletError);
   const setWalletError = useAuthStore((s) => s.setWalletError);
   const clearWalletError = useAuthStore((s) => s.clearWalletError);
@@ -35,6 +37,34 @@ export function WalletConnection({
   const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
+  useEffect(() => {
+    // Attempt auto-reconnect if lastWalletAddress is stored and not already connected
+    const tryAutoConnect = async () => {
+      if (!lastWalletAddress) return;
+      try {
+        const available = await isFreighterAvailable();
+        if (!available) {
+          setLastWalletAddress(null);
+          return;
+        }
+        // Check if currently authorized in Freighter
+        const freighterModule = await import("@stellar/freighter-api");
+        const getPublicKey = freighterModule.getPublicKey;
+        if (getPublicKey) {
+          const pk = await getPublicKey();
+          if (pk === lastWalletAddress) {
+            // Still authorized, skip connect prompt / trigger login/auth
+            await login();
+          } else {
+            setLastWalletAddress(null);
+          }
+        }
+      } catch {
+        // Fallback or silently ignore if auto-connect fails
+      }
+    };
+    tryAutoConnect();
+  }, [lastWalletAddress, login, setLastWalletAddress]);
   const connect = useCallback(async () => {
     setLoading(true);
     try {
