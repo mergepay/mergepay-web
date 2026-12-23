@@ -46,7 +46,6 @@ export interface AuthState {
   setWalletError: (error: WalletConnectionError | null) => void;
   clearWalletError: () => void;
   setLastWalletAddress: (address: string | null) => void;
-  lastWalletAddress: string | null;
 }
 
 /** Envelope shape this store writes; bumped with `SESSION_SCHEMA_VERSION`. */

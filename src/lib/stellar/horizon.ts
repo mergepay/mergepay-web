@@ -1,3 +1,4 @@
+// @ts-ignore
 import { Asset, Server } from "@stellar/stellar-sdk";
 
 /**

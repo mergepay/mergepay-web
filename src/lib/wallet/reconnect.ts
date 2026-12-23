@@ -1,4 +1,5 @@
-import { getPublicKey, isFreighterAvailable } from "@/lib/stellar";
+import { isFreighterAvailable } from "@/lib/stellar";
+import { getPublicKey } from "@stellar/freighter-api";
 
 /**
  * Checks whether a previously persisted wallet address is still authorized
