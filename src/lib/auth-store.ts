@@ -35,6 +35,7 @@ export interface AuthState {
   restoreStatus: "idle" | "checking" | "settled";
   sessionExpired: boolean;
   walletError: WalletConnectionError | null;
+  lastWalletAddress: string | null;
   setSession: (token: string, user: User) => void;
   clear: () => void;
   forgetWallet: () => void;
@@ -44,6 +45,8 @@ export interface AuthState {
   setSessionExpired: (expired: boolean) => void;
   setWalletError: (error: WalletConnectionError | null) => void;
   clearWalletError: () => void;
+  setLastWalletAddress: (address: string | null) => void;
+  lastWalletAddress: string | null;
 }
 
 /** Envelope shape this store writes; bumped with `SESSION_SCHEMA_VERSION`. */
@@ -51,6 +54,7 @@ export interface PersistedAuthState {
   user: User | null;
   lastAuthenticatedAt: string | null;
   walletConnected: boolean | null;
+  lastWalletAddress: string | null;
 }
 
 /**
@@ -113,7 +117,8 @@ export function isPersistedAuthState(value: unknown): value is PersistedAuthStat
   return (
     (typeof state.lastAuthenticatedAt === "undefined" ||
       isPersistedTimestamp(state.lastAuthenticatedAt)) &&
-    isPersistedWalletConnected(state.walletConnected)
+    isPersistedWalletConnected(state.walletConnected) &&
+    (typeof state.lastWalletAddress === "undefined" || state.lastWalletAddress === null || typeof state.lastWalletAddress === "string")
   );
 }
 
@@ -179,6 +184,7 @@ export const useAuth = create<AuthState>()(
           restoreStatus: "settled",
           sessionExpired: false,
           walletError: null,
+          lastWalletAddress: user.stellarPublicKey,
         });
       },
       clear: () => {
@@ -190,6 +196,7 @@ export const useAuth = create<AuthState>()(
           restoreStatus: "settled",
           sessionExpired: false,
           walletError: null,
+          lastWalletAddress: null,
         });
       },
       forgetWallet: () => {
@@ -203,6 +210,7 @@ export const useAuth = create<AuthState>()(
           restoreStatus: "settled",
           sessionExpired: false,
           walletError: null,
+          lastWalletAddress: null,
         });
       },
       setActiveWalletPublicKey: (publicKey: string | null) => {
@@ -223,6 +231,9 @@ export const useAuth = create<AuthState>()(
       clearWalletError: () => {
         set({ walletError: null });
       },
+      setLastWalletAddress: (address: string | null) => {
+        set({ lastWalletAddress: address });
+      },
     }),
     {
       name: TOKEN_STORAGE_KEY,
@@ -232,6 +243,7 @@ export const useAuth = create<AuthState>()(
         user: state.user,
         lastAuthenticatedAt: state.lastAuthenticatedAt,
         walletConnected: state.walletConnected,
+        lastWalletAddress: state.lastWalletAddress,
       }),
       // `partialize` only guards the write side. zustand's default merge
       // spreads every key the payload happens to hold into the store, so a
@@ -250,6 +262,7 @@ export const useAuth = create<AuthState>()(
           walletConnected: isPersistedWalletConnected(payload.walletConnected)
             ? payload.walletConnected ?? null
             : null,
+          lastWalletAddress: typeof payload.lastWalletAddress === "string" ? payload.lastWalletAddress : null,
           restoreStatus: "idle",
         };
       },
