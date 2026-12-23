@@ -90,7 +90,7 @@ export default function SettlementDetailPage() {
       <div className="rounded-3xl border-3 border-ink bg-cream p-6 shadow-brutal space-y-6">
         <div className="flex items-center justify-between border-b-2 border-ink/20 pb-4">
           <h1 className="font-display text-xl font-bold text-ink">Settlement Details</h1>
-          <Badge variant="outline" className="bg-lime-pale uppercase font-display">
+          <Badge className="bg-lime-pale uppercase font-display">
             {settlement.status}
           </Badge>
         </div>
@@ -110,9 +110,9 @@ export default function SettlementDetailPage() {
           <span className="font-display text-xs text-ink/50 uppercase tracking-widest">Amount Settled</span>
           <div className="flex items-center gap-2">
             <span className="text-2xl font-bold font-display text-ink">
-              <Money amount={settlement.amount} />
+              <Money value={settlement.amount} assetCode={settlement.assetCode} />
             </span>
-            <AssetBadge code={settlement.assetCode} issuer={settlement.assetIssuer} />
+            <AssetBadge code={settlement.assetCode} />
           </div>
         </div>
 
@@ -121,7 +121,7 @@ export default function SettlementDetailPage() {
           <div className="flex items-center justify-between rounded-2xl border-2 border-ink bg-paper p-4">
             {settlement.memo ? (
               <div className="flex items-center gap-3">
-                <Badge variant="outline" className="font-mono text-sm bg-cream border-2 border-ink px-3 py-1">
+                <Badge className="font-mono text-sm bg-cream border-2 border-ink px-3 py-1">
                   <span className="text-ink/50">MP:</span>
                   <span className="font-bold text-ink ml-1">{memoCode ?? settlement.memo}</span>
                 </Badge>
