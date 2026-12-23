@@ -1,24 +1,19 @@
-import { isFreighterAvailable } from "@/lib/stellar";
-import { getPublicKey } from "@stellar/freighter-api";
+import { getAddress, isFreighterAvailable } from "@/lib/stellar";
 
 /**
  * Checks whether a previously persisted wallet address is still authorized
- * in Freighter without forcing a popup prompt.
+ * in Freighter without forcing a popup prompt. Only the public address is
+ * ever compared or stored.
  */
 export async function tryReconnectLastWallet(persistedAddress: string | null): Promise<string | null> {
   if (!persistedAddress) return null;
 
   try {
-    const available = await isFreighterAvailable();
-    if (!available) return null;
-
-    const currentAddress = await getPublicKey();
-    if (currentAddress && currentAddress === persistedAddress) {
-      return currentAddress;
-    }
+    if (!(await isFreighterAvailable())) return null;
+    const { address, error } = await getAddress();
+    if (!error && address && address === persistedAddress) return address;
   } catch {
-    // If extension is locked, unavailable, or throws, fail gracefully.
+    // Extension locked, removed or throwing: fall back to the normal connect flow.
   }
-
   return null;
 }

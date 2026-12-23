@@ -10,7 +10,7 @@ import { Money } from "@/components/amount";
 import { AssetBadge } from "@/components/asset-badge";
 import { api } from "@/lib/api";
 import type { Settlement } from "@/lib/types";
-import { parseMemoMemoCode } from "@/lib/stellar/transactions";
+import { parseMemoMemoCode } from "@/lib/stellar/memo";
 
 export default function SettlementDetailPage() {
   const params = useParams();

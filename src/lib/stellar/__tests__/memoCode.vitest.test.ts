@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMemoMemoCode } from "../transactions";
+import { parseMemoMemoCode } from "../memo";
 
 describe("parseMemoMemoCode", () => {
   it("parses a valid MP: code correctly", () => {

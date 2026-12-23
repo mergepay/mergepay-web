@@ -81,6 +81,7 @@ describe("auth store localStorage persistence (#113, #543)", () => {
 
     assert.deepEqual(Object.keys(state).sort(), [
       "lastAuthenticatedAt",
+      "lastWalletAddress",
       "user",
       "walletConnected",
     ]);

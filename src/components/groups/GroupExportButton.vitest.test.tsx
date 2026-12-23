@@ -50,7 +50,7 @@ function makeSettlement(): Settlement {
     assetIssuer: null,
     stellarTxHash: "a".repeat(64),
     status: "confirmed",
-    memo: undefined,
+    memo: null,
     expenseId: null,
     createdAt: "2026-06-16T10:00:00Z",
   };

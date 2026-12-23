@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Money } from "@/components/amount";
 import { AssetBadge } from "@/components/asset-badge";
 import type { Settlement } from "@/lib/types";
-import { parseMemoMemoCode } from "@/lib/stellar/transactions";
+import { parseMemoMemoCode } from "@/lib/stellar/memo";
 
 export interface SettlementListProps {
   settlements: Settlement[];

@@ -174,10 +174,10 @@ describe("SettlementModal", () => {
   });
 
   it("checks the selected non-XLM asset before settling", () => {
-    const usdcIssuer = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
-    renderModal({ target: { ...target, assetCode: "USDC", assetIssuer: usdcIssuer } });
+    const issuer = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
+    renderModal({ target: { ...target, assetCode: "USDC", assetIssuer: issuer } });
 
-    expect(screen.getByTestId("trustline-banner")).toHaveTextContent(`USDC:${usdcIssuer}`);
+    expect(screen.getByTestId("trustline-banner")).toHaveTextContent(`USDC:${issuer}`);
   });
 
   it("warns and blocks settlement when the recipient is missing the trustline", async () => {

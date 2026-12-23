@@ -235,6 +235,11 @@ describe("persistence behaviour (#494)", () => {
     const sessionEntry = localStorage.getItem("mergepay.token");
     expect(sessionEntry).not.toBeNull();
     expect(sessionEntry).not.toContain(JWT);
-    expect(Object.keys(JSON.parse(sessionEntry ?? "{}").state).sort()).toEqual(["lastAuthenticatedAt", "lastWalletAddress"]);
+    expect(Object.keys(JSON.parse(sessionEntry ?? "{}").state).sort()).toEqual([
+      "lastAuthenticatedAt",
+      "lastWalletAddress",
+      "user",
+      "walletConnected",
+    ]);
   });
 });

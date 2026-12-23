@@ -1,22 +1,22 @@
-// @ts-ignore
-import { Asset, Server } from "@stellar/stellar-sdk";
+import { Horizon } from "@stellar/stellar-sdk";
+import { HORIZON_URL, STELLAR_NETWORK } from "@/lib/constants";
 
-/**
- * Configuration for Stellar network matching the application's environment.
- */
+/** Network this build targets; part of every asset-metadata query key. */
 export function getStellarNetwork(): string {
-  return (process.env.NEXT_PUBLIC_STELLAR_NETWORK ?? "testnet").trim().toLowerCase();
+  return STELLAR_NETWORK;
 }
 
-export function getHorizonUrl(): string {
-  const net = getStellarNetwork();
-  return net === "public" || net === "mainnet" || net === "pubnet"
-    ? "https://horizon.stellar.org"
-    : "https://horizon-testnet.stellar.org";
+/** The slice of the Horizon server this module needs (the SDK typings are shimmed in src/types). */
+export interface HorizonAssetsReader {
+  assets(): {
+    forCode(code: string): {
+      forIssuer(issuer: string): { call(): Promise<{ records: unknown[] }> };
+    };
+  };
 }
 
-export function getHorizonServer(): Server {
-  return new Server(getHorizonUrl());
+export function getHorizonServer(): HorizonAssetsReader {
+  return new Horizon.Server(HORIZON_URL) as unknown as HorizonAssetsReader;
 }
 
 export interface StellarAssetMetadata {
@@ -28,48 +28,34 @@ export interface StellarAssetMetadata {
 }
 
 /**
- * Pure async fetcher for Stellar asset and trustline metadata from Horizon.
- * Usable outside React; testable with a mocked stellar-sdk / Horizon server response.
+ * Pure async fetcher for Stellar asset metadata from Horizon (usable outside
+ * React). Native XLM is answered without a network call. Failures reject so
+ * react-query never caches them as an empty result.
  */
 export async function fetchStellarAssetMetadata(
   assetCode: string,
   issuer?: string | null,
-  serverProvider: () => Server = getHorizonServer
+  serverProvider: () => HorizonAssetsReader = getHorizonServer
 ): Promise<StellarAssetMetadata> {
   const code = (assetCode || "XLM").trim().toUpperCase();
   const network = getStellarNetwork();
-  const isNative = code === "XLM" || !issuer;
 
-  if (isNative) {
-    return {
-      assetCode: "XLM",
-      assetIssuer: null,
-      network,
-      isNative: true,
-      exists: true,
-    };
+  if (code === "XLM" || !issuer?.trim()) {
+    return { assetCode: "XLM", assetIssuer: null, network, isNative: true, exists: true };
   }
 
-  const trimmedIssuer = (issuer ?? "").trim();
-  if (!trimmedIssuer) {
-    throw new Error("Non-native asset requires a valid issuer public key");
-  }
-
-  const server = serverProvider();
-  // Check asset existence on Horizon via assets endpoint
-  const assetResp = await server
+  const trimmedIssuer = issuer.trim();
+  const response = await serverProvider()
     .assets()
     .forCode(code)
     .forIssuer(trimmedIssuer)
     .call();
-
-  const exists = assetResp.records && assetResp.records.length > 0;
 
   return {
     assetCode: code,
     assetIssuer: trimmedIssuer,
     network,
     isNative: false,
-    exists,
+    exists: response.records.length > 0,
   };
 }

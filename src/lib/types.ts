@@ -236,7 +236,7 @@ export interface CreateExpenseRequest {
   /** Participating members. For equal split only userId is needed. */
   shares: ExpenseShareInput[];
   payerUserId?: string;
-  memo?: string | null;
+  memo?: string;
   receiptUrl?: string | null;
   /**
    * Opaque client-generated UUID sent as the `Idempotency-Key` header.
@@ -330,9 +330,8 @@ export interface Settlement {
   assetCode: string;
   assetIssuer: string | null;
   stellarTxHash: string | null;
-  /** On-chain settlement memo (e.g. MP:<code>), mirroring the mergepay-api contract. */
-  memo?: string | null;
   status: SettlementStatus;
+  memo: string | null;
   expenseId: string | null;
   createdAt: string;
 }

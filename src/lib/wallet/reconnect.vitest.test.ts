@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { tryReconnectLastWallet } from "../wallet/reconnect";
+import { tryReconnectLastWallet } from "./reconnect";
 import * as stellarLib from "@/lib/stellar";
 
 vi.mock("@/lib/stellar", () => ({
