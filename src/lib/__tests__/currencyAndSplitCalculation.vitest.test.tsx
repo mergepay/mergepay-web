@@ -13,7 +13,6 @@ import {
   splitByCustom,
   toStroops,
   fromStroops,
-  ALLOCATION_TOLERANCE,
 } from "../split";
 import {
   parseExactDecimal,
