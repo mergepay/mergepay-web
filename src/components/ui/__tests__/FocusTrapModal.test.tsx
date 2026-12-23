@@ -1,10 +1,11 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
 import { FocusTrapModal } from "../FocusTrapModal";
 
 describe("FocusTrapModal", () => {
   it("renders with role=dialog and aria-modal=true, and focuses inside", async () => {
-    const onClose = jest.fn();
+    const onClose = vi.fn();
     const trigger = document.createElement("button");
     trigger.textContent = "Open";
     document.body.appendChild(trigger);
@@ -29,7 +30,7 @@ describe("FocusTrapModal", () => {
   });
 
   it("closes on Escape key press", () => {
-    const onClose = jest.fn();
+    const onClose = vi.fn();
     render(
       <FocusTrapModal open={true} onClose={onClose} title="Test Dialog">
         <div>Content</div>
