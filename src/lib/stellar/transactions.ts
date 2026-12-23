@@ -86,6 +86,24 @@ export function isSettlementMemo(memo: string | null | undefined): memo is strin
   return validateSettlementMemo(memo).valid;
 }
 
+/**
+ * Parse a mergepay memo, extracting the expense code part without the "MP:" prefix.
+ * Returns null for non-conforming memos.
+ */
+export function parseMemoMemoCode(memo: string | null | undefined): string | null {
+  if (!memo) return null;
+  const trimmed = memo.trim();
+  const upper = trimmed.toUpperCase();
+  if (!upper.startsWith(SETTLEMENT_MEMO_PREFIX.toUpperCase())) {
+    // If it's already just a code or doesn't have the prefix but is otherwise valid?
+    // The requirement says: validates the MP: prefix and extracts the expense code; return null for non-conforming memos.
+    return null;
+  }
+  const code = trimmed.slice(SETTLEMENT_MEMO_PREFIX.length);
+  if (!code || code.length > 28) return null;
+  return code;
+}
+
 // ---------------------------------------------------------------------------
 // SDK surface (injectable for tests)
 // ---------------------------------------------------------------------------
