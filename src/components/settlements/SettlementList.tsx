@@ -89,7 +89,7 @@ export function SettlementList({ settlements, className = "" }: SettlementListPr
           </div>
           <div className="flex items-center justify-between sm:justify-end gap-3">
             <div className="text-right">
-              <Money value={s.amount} />
+              <Money value={s.amount} assetCode={s.assetCode} />
               <span className="ml-1.5"><AssetBadge code={s.assetCode} /></span>
             </div>
             {s.stellarTxHash && (

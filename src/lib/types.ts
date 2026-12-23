@@ -331,7 +331,7 @@ export interface Settlement {
   assetIssuer: string | null;
   stellarTxHash: string | null;
   /** On-chain settlement memo (e.g. MP:<code>), mirroring the mergepay-api contract. */
-  memo?: string;
+  memo?: string | null;
   status: SettlementStatus;
   expenseId: string | null;
   createdAt: string;
