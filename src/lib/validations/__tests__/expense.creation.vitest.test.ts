@@ -4,7 +4,7 @@ import { createExpenseFormSchema } from "../expense";
 describe("createExpenseFormSchema", () => {
   const schema = createExpenseFormSchema({
     memberIds: ["user-1", "user-2"],
-    supportedAssets: [{ code: "XLM" }, { code: "USDC", issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN" }],
+    supportedAssets: [{ code: "XLM", issuer: null }, { code: "USDC", issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN" }],
   });
 
   it("accepts a valid expense payload", () => {
