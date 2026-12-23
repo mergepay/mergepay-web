@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { generateExpensesCsv, generateSettlementsCsv } from "../csv-export";
+import { generateExpensesCsv, generateSettlementsCsv } from "./csv-export";
 
 describe("CSV Export Utilities", () => {
   it("generates correct CSV for expenses with special characters", () => {

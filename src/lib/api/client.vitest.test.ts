@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { apiFetch, ApiError, isApiError } from "../api/client";
+import { apiFetch, ApiError, isApiError } from "./client";
 import { useAuth } from "../auth-store";
 
 describe("apiFetch client", () => {
