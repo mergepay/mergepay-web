@@ -5,7 +5,7 @@ import { useAuth } from "../auth-store";
 describe("apiFetch client", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
-    useAuth.setState({ token: null });
+    useAuth.getState().clear();
   });
 
   afterEach(() => {
@@ -29,7 +29,9 @@ describe("apiFetch client", () => {
   });
 
   it("attaches auth header when token is present in store", async () => {
-    useAuth.setState({ token: "my-secret-token" });
+    useAuth
+      .getState()
+      .setSession("my-secret-token", { id: "u1", stellarPublicKey: "GTEST" } as never);
     const mockFetch = vi.mocked(fetch).mockResolvedValueOnce({
       ok: true,
       headers: new Headers({ "content-type": "application/json" }),
