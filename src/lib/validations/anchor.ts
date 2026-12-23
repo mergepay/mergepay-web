@@ -27,6 +27,27 @@ export { STELLAR_MEMO_MAX_BYTES };
 /** Stellar asset codes: 1–12 alphanumeric characters (XLM, USDC, …). */
 export const ANCHOR_ASSET_CODE_PATTERN = /^[A-Za-z0-9]{1,12}$/;
 
+/**
+ * Keep a pasted Stellar account address in the format users expect to see.
+ * Stellar public keys are uppercase base32 and whitespace is never meaningful
+ * inside an address, so normalising it while typing avoids an otherwise
+ * confusing validation error for a perfectly good pasted key.
+ */
+export function formatStellarDestinationInput(value: string): string {
+  return value.replace(/\s+/g, "").toUpperCase();
+}
+
+/**
+ * Keep memo input single-line and printable.  The schema still enforces the
+ * 28-byte limit; this only removes characters that cannot be represented in a
+ * Stellar text memo while the user is editing the field.
+ */
+export function formatAnchorMemoInput(value: string): string {
+  return value
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[\x00-\x1F\x7F-\x9F]/g, "");
+}
+
 /** ASCII control characters, which cannot travel in a Stellar text memo. */
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f-\x9f]/;
 
