@@ -15,7 +15,7 @@ export interface SettlementListProps {
   className?: string;
 }
 
-function SettlementRowMemo({ memo }: { memo?: string }) {
+function SettlementRowMemo({ memo }: { memo?: string | null }) {
   const [copied, setCopied] = useState(false);
   const code = parseMemoMemoCode(memo);
 
@@ -38,9 +38,8 @@ function SettlementRowMemo({ memo }: { memo?: string }) {
   return (
     <div className="flex items-center gap-1.5">
       <Badge
-        variant="outline"
         className="font-mono text-xs bg-paper border-2 border-ink px-2 py-0.5"
-        title={memo}
+        title={memo ?? undefined}
       >
         <span className="text-ink/50">MP:</span>
         <span className="font-bold text-ink truncate max-w-[100px] sm:max-w-[140px]">{code}</span>
@@ -78,7 +77,7 @@ export function SettlementList({ settlements, className = "" }: SettlementListPr
               <span className="font-display font-bold text-ink">
                 {s.from?.displayName ?? "Someone"} → {s.to?.displayName ?? "Someone"}
               </span>
-              <Badge variant="outline" className="bg-lime-pale text-[10px] uppercase font-display">
+              <Badge className="bg-lime-pale text-[10px] uppercase font-display">
                 {s.status}
               </Badge>
             </div>
@@ -90,8 +89,8 @@ export function SettlementList({ settlements, className = "" }: SettlementListPr
           </div>
           <div className="flex items-center justify-between sm:justify-end gap-3">
             <div className="text-right">
-              <Money amount={s.amount} />
-              <span className="ml-1.5"><AssetBadge code={s.assetCode} issuer={s.assetIssuer} /></span>
+              <Money value={s.amount} />
+              <span className="ml-1.5"><AssetBadge code={s.assetCode} /></span>
             </div>
             {s.stellarTxHash && (
               <a

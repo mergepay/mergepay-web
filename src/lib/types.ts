@@ -236,7 +236,7 @@ export interface CreateExpenseRequest {
   /** Participating members. For equal split only userId is needed. */
   shares: ExpenseShareInput[];
   payerUserId?: string;
-  memo?: string;
+  memo?: string | null;
   receiptUrl?: string | null;
   /**
    * Opaque client-generated UUID sent as the `Idempotency-Key` header.

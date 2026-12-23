@@ -26,7 +26,7 @@ export default function SettlementDetailPage() {
     async function load() {
       try {
         const data = await api.getSettlement(settlementId);
-        setSettlement(data);
+        setSettlement(data.settlement);
       } catch {
         toast.error("Could not load settlement details");
       } finally {
