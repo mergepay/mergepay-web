@@ -26,7 +26,7 @@ import {
  *
  * Rules mirror the `CreateExpenseRequest` contract in `src/lib/types.ts`:
  * decimal-string amounts, Stellar asset codes, an optional issuer public
- * key, and a non-empty participant array.
+ * key, a non-empty description, and a non-empty participant array.
  */
 export const expenseShareSchema = z.object({
   userId: z.string().trim().min(1, "Participant is required"),
@@ -64,6 +64,9 @@ const ASSET_CODE_PATTERN = /^[A-Za-z0-9]{1,12}$/;
 const PLAIN_NUMBER = "Amount must be a plain number";
 const MAX_PRECISION = "Amount must have at most 7 decimal places";
 
+export const SINGLE_MEMBER_GROUP_MESSAGE =
+  "This group only has one member — invite another member before adding an expense";
+
 export const expenseFormSchema = z
   .object({
     // Free text is checked for control characters on the trimmed input, then
@@ -82,7 +85,7 @@ export const expenseFormSchema = z
           .max(80, "Title must be 80 characters or fewer")
       ),
     description: z
-      .string()
+      .string({ required_error: "Description is required" })
       .trim()
       .refine((value) => !hasControlCharacters(value), "Description must not contain control characters")
       .transform(sanitizeText)
@@ -91,8 +94,7 @@ export const expenseFormSchema = z
           .string()
           .min(1, "Description cannot be empty")
           .max(500, "Description must be 500 characters or fewer")
-      )
-      .optional(),
+      ),
     amount: z
       .string()
       // Pasted amounts often carry stray whitespace; it is not part of the value.
@@ -298,6 +300,14 @@ export function createExpenseFormSchema({
   const currentMembers = new Set(memberIds);
 
   return expenseFormSchema.superRefine((data, ctx) => {
+    if (memberIds.length === 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["shares"],
+        message: SINGLE_MEMBER_GROUP_MESSAGE,
+      });
+    }
+
     const selectedAsset = supportedAssets.find(
       (asset) =>
         asset.code === data.assetCode &&

@@ -15,7 +15,8 @@ import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { addTrustline, WalletError } from "@/lib/stellar";
+import { addTrustline } from "@/lib/stellar";
+import { showStellarErrorToast } from "@/lib/stellarErrorParser";
 import { useTrustlines, type TrustlineAssetRequirement } from "../../hooks/useTrustlines";
 
 export type { TrustlineAssetRequirement };
@@ -62,14 +63,12 @@ export function TrustlineModal({
         if (onAllReady) onAllReady();
       }
     } catch (err: unknown) {
-      const message =
-        err instanceof WalletError
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : "Transaction rejected or failed in Freighter.";
-      setActionError(message);
-      toast.error(message);
+      const parsed = showStellarErrorToast(err, {
+        onRetry: () => {
+          void handleEnableTrustline(asset);
+        },
+      });
+      setActionError(`${parsed.message} ${parsed.recoveryStep}`.trim());
     } finally {
       setProcessingCode(null);
     }

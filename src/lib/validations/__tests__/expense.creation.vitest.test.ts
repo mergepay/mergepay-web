@@ -10,6 +10,7 @@ describe("createExpenseFormSchema", () => {
   it("accepts a valid expense payload", () => {
     const result = schema.safeParse({
       title: "Dinner",
+      description: "Team dinner",
       amount: "50.00",
       assetCode: "XLM",
       payerUserId: "user-1",
@@ -22,9 +23,10 @@ describe("createExpenseFormSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("rejects empty descriptions if invalid, but allows optional", () => {
+  it("rejects an empty description", () => {
     const result = schema.safeParse({
-      title: "",
+      title: "Dinner",
+      description: "   ",
       amount: "10",
       assetCode: "XLM",
       payerUserId: "user-1",
@@ -37,6 +39,7 @@ describe("createExpenseFormSchema", () => {
   it("rejects negative or zero amounts", () => {
     const zeroResult = schema.safeParse({
       title: "Test",
+      description: "Team dinner",
       amount: "0",
       assetCode: "XLM",
       payerUserId: "user-1",
@@ -47,6 +50,7 @@ describe("createExpenseFormSchema", () => {
 
     const negativeResult = schema.safeParse({
       title: "Test",
+      description: "Team dinner",
       amount: "-10",
       assetCode: "XLM",
       payerUserId: "user-1",

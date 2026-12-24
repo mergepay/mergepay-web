@@ -106,6 +106,9 @@ function fillAmountAndTitle() {
   fireEvent.change(screen.getByLabelText(/^title$/i), {
     target: { value: "Dinner" },
   });
+  fireEvent.change(screen.getByLabelText(/^description$/i), {
+    target: { value: "Team dinner" },
+  });
   fireEvent.change(screen.getByLabelText(/^amount$/i), {
     target: { value: "90" },
   });
@@ -145,7 +148,12 @@ describe("AddExpenseDialog — participant selection", () => {
   });
 
   it("keeps the selection a draft restored instead of re-seeding the roster", async () => {
-    restoredDraft = { title: "Rent", amount: "40", participants: ["user-b"] };
+    restoredDraft = {
+      title: "Rent",
+      description: "Rent share",
+      amount: "40",
+      participants: ["user-b"],
+    };
     render(dialog([ADA, BEN]));
 
     await submit();

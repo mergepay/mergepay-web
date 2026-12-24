@@ -10,6 +10,7 @@ import { createExpenseFormSchema, expenseFormSchema } from "../validations/expen
 
 const base = {
   title: "Groceries",
+  description: "Weekly groceries",
   amount: "90",
   assetCode: "XLM",
   assetIssuer: null,

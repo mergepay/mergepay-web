@@ -9,6 +9,7 @@ const ISSUER = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
 
 const base = {
   title: "Dinner",
+  description: "Team dinner",
   amount: "30",
   assetCode: "XLM",
   assetIssuer: null as string | null,

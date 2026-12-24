@@ -5,6 +5,7 @@ describe("Currency and Split Validation & Formatting Rules", () => {
   it("strictly rejects negative amounts and excessive decimal places in the expense form", () => {
     const res = expenseFormSchema.safeParse({
       title: "Dinner",
+      description: "Team dinner",
       amount: "10.12345678",
       assetCode: "XLM",
       splitType: "equal",
@@ -77,6 +78,7 @@ describe("Currency and Split Validation & Formatting Rules", () => {
   it("accepts valid positive decimals up to 7 places", () => {
     const res = expenseFormSchema.safeParse({
       title: "Coffee",
+      description: "Morning coffee",
       amount: "12.3456789",
       assetCode: "USDC",
       splitType: "equal",
@@ -89,6 +91,7 @@ describe("Currency and Split Validation & Formatting Rules", () => {
   it("rejects non-numeric characters and negative input formats in zod amount validation", () => {
     const negativeRes = expenseFormSchema.safeParse({
       title: "Bad Amount",
+      description: "Invalid amount",
       amount: "-5.50",
       assetCode: "XLM",
       splitType: "equal",

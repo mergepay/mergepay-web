@@ -111,6 +111,12 @@ function submitButton(): HTMLButtonElement {
   return screen.getByTestId("add-expense-confirm") as HTMLButtonElement;
 }
 
+function fillDescription(value = "Team dinner") {
+  fireEvent.change(screen.getByLabelText(/^description$/i), {
+    target: { value },
+  });
+}
+
 describe("AddExpenseDialog — submit button disabled by Zod validation (#607)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -137,7 +143,19 @@ describe("AddExpenseDialog — submit button disabled by Zod validation (#607)",
     expect(submitButton()).toBeDisabled();
   });
 
-  it("becomes enabled once title and amount are both valid", () => {
+  it("becomes enabled once title, description, and amount are valid", () => {
+    renderDialog();
+    fireEvent.change(screen.getByLabelText(/^title$/i), {
+      target: { value: "Dinner" },
+    });
+    fillDescription();
+    fireEvent.change(screen.getByLabelText(/^amount$/i), {
+      target: { value: "50" },
+    });
+    expect(submitButton()).not.toBeDisabled();
+  });
+
+  it("remains disabled until a description is provided", () => {
     renderDialog();
     fireEvent.change(screen.getByLabelText(/^title$/i), {
       target: { value: "Dinner" },
@@ -145,7 +163,7 @@ describe("AddExpenseDialog — submit button disabled by Zod validation (#607)",
     fireEvent.change(screen.getByLabelText(/^amount$/i), {
       target: { value: "50" },
     });
-    expect(submitButton()).not.toBeDisabled();
+    expect(submitButton()).toBeDisabled();
   });
 
   it("goes back to disabled when the amount is cleared after being valid", () => {
@@ -153,6 +171,7 @@ describe("AddExpenseDialog — submit button disabled by Zod validation (#607)",
     fireEvent.change(screen.getByLabelText(/^title$/i), {
       target: { value: "Lunch" },
     });
+    fillDescription("Team lunch");
     fireEvent.change(screen.getByLabelText(/^amount$/i), {
       target: { value: "20" },
     });
@@ -169,6 +188,7 @@ describe("AddExpenseDialog — submit button disabled by Zod validation (#607)",
     fireEvent.change(screen.getByLabelText(/^title$/i), {
       target: { value: "Coffee" },
     });
+    fillDescription("Morning coffee");
     fireEvent.change(screen.getByLabelText(/^amount$/i), {
       target: { value: "0" },
     });
@@ -181,6 +201,7 @@ describe("AddExpenseDialog — submit button disabled by Zod validation (#607)",
     fireEvent.change(screen.getByLabelText(/^title$/i), {
       target: { value: "Solo expense" },
     });
+    fillDescription("Solo expense");
     fireEvent.change(screen.getByLabelText(/^amount$/i), {
       target: { value: "30" },
     });
@@ -192,10 +213,30 @@ describe("AddExpenseDialog — submit button disabled by Zod validation (#607)",
     fireEvent.change(screen.getByLabelText(/^title$/i), {
       target: { value: "   " },
     });
+    fillDescription();
     fireEvent.change(screen.getByLabelText(/^amount$/i), {
       target: { value: "25" },
     });
     expect(submitButton()).toBeDisabled();
+  });
+
+  it("shows a clear message and stays disabled for a single-member group", async () => {
+    renderDialog([ALICE]);
+    fireEvent.change(screen.getByLabelText(/^title$/i), {
+      target: { value: "Solo expense" },
+    });
+    fillDescription("Solo expense");
+    fireEvent.change(screen.getByLabelText(/^amount$/i), {
+      target: { value: "30" },
+    });
+
+    expect(submitButton()).toBeDisabled();
+    expect(
+      screen.getByText(/only has one member.*invite another member/i)
+    ).toBeInTheDocument();
+
+    fireEvent.submit(document.querySelector("form")!);
+    await waitFor(() => expect(mutateAsync).not.toHaveBeenCalled());
   });
 });
 
@@ -223,7 +264,7 @@ describe("AddExpenseDialog — inline validation errors shown on submit attempt 
     fireEvent.change(screen.getByLabelText(/^amount$/i), {
       target: { value: "20" },
     });
-    const description = screen.getByLabelText(/^description \(optional\)$/i);
+    const description = screen.getByLabelText(/^description$/i);
     fireEvent.change(description, { target: { value: "   " } });
     fireEvent.blur(description);
 
@@ -241,6 +282,25 @@ describe("AddExpenseDialog — inline validation errors shown on submit attempt 
     expect(submitButton()).not.toBeDisabled();
   });
 
+  it("shows a description error for an empty field on blur and blocks submission", async () => {
+    renderDialog();
+    fireEvent.change(screen.getByLabelText(/^title$/i), {
+      target: { value: "Dinner" },
+    });
+    fireEvent.change(screen.getByLabelText(/^amount$/i), {
+      target: { value: "20" },
+    });
+    const description = screen.getByLabelText(/^description$/i);
+    fireEvent.blur(description);
+
+    expect(description).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getAllByText("Description cannot be empty").length).toBeGreaterThan(0);
+    expect(submitButton()).toBeDisabled();
+
+    fireEvent.submit(document.querySelector("form")!);
+    await waitFor(() => expect(mutateAsync).not.toHaveBeenCalled());
+  });
+
   it("trims a valid description before sending the expense to the API", async () => {
     renderDialog();
     fireEvent.change(screen.getByLabelText(/^title$/i), {
@@ -249,7 +309,7 @@ describe("AddExpenseDialog — inline validation errors shown on submit attempt 
     fireEvent.change(screen.getByLabelText(/^amount$/i), {
       target: { value: "20" },
     });
-    fireEvent.change(screen.getByLabelText(/^description \(optional\)$/i), {
+    fireEvent.change(screen.getByLabelText(/^description$/i), {
       target: { value: "  Shared meal  " },
     });
 
@@ -301,6 +361,7 @@ describe("AddExpenseDialog — Zod schema covers currency/asset selection (#607)
     fireEvent.change(screen.getByLabelText(/^title$/i), {
       target: { value: "Groceries" },
     });
+    fillDescription("Weekly groceries");
     fireEvent.change(screen.getByLabelText(/^amount$/i), {
       target: { value: "80" },
     });
@@ -358,6 +419,7 @@ describe("AddExpenseDialog — Zod schema covers currency/asset selection (#607)
     fireEvent.change(screen.getByLabelText(/^title$/i), {
       target: { value: "Lunch" },
     });
+    fillDescription("Team lunch");
     fireEvent.change(screen.getByLabelText(/^amount$/i), {
       target: { value: "20" },
     });

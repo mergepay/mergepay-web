@@ -84,6 +84,7 @@ describe("expenseFormSchema — valid submissions", () => {
   it("accepts omitted optional fields", () => {
     const result = expenseFormSchema.safeParse({
       title: "Rent",
+      description: "Monthly rent",
       amount: "500",
       assetCode: "XLM",
       splitType: "equal",
@@ -136,6 +137,21 @@ describe("createExpenseFormSchema — configured asset and group verification (#
     const result = parseConfigured({ assetCode: "EUR" });
     expect(result.success).toBe(false);
     if (!result.success) expect(result.error.issues[0]?.path[0]).toBe("assetCode");
+  });
+
+  it("rejects a single-member group with a clear message", () => {
+    const soloGroup = createExpenseFormSchema({
+      memberIds: ["user-a"],
+      supportedAssets: [{ code: "XLM", issuer: null }],
+    });
+    const result = soloGroup.safeParse({
+      ...validEqual,
+      shares: [{ userId: "user-a" }],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((issue) => /only has one member/i.test(issue.message))).toBe(true);
+    }
   });
 
   it("rejects a custom asset when its issuer is missing or belongs to another token", () => {
@@ -276,6 +292,13 @@ describe("expenseFormSchema — description", () => {
   it("accepts a description and one that is exactly at the cap", () => {
     expect(parse({ description: "Team lunch" }).success).toBe(true);
     expect(parse({ description: "A".repeat(500) }).success).toBe(true);
+  });
+
+  it("requires a non-empty description", () => {
+    expect(firstMessage(parse({ description: "" }))).toBe("Description cannot be empty");
+    expect(firstMessage(parse({ description: "   " }))).toBe("Description cannot be empty");
+    const { description: _description, ...withoutDescription } = validEqual;
+    expect(expenseFormSchema.safeParse(withoutDescription).success).toBe(false);
   });
 
   it("rejects a description longer than 500 characters", () => {
