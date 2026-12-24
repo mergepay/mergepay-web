@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import { Wallet, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ import { walletRemediationDescription } from "@/lib/walletToasts";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuth as useAuthStore, type WalletConnectionError } from "@/lib/auth-store";
 import { isFreighterAvailable, WalletError, WalletNotInstalledError } from "@/lib/stellar";
+import { tryReconnectLastWallet } from "@/lib/wallet/reconnect";
 import { WalletWarningDialog } from "./WalletWarningDialog";
 
 export interface WalletConnectionProps {
@@ -28,12 +29,35 @@ export function WalletConnection({
   size = "md",
 }: WalletConnectionProps) {
   const { login } = useAuth();
+  const lastWalletAddress = useAuthStore((s) => s.lastWalletAddress);
+  const signedInUser = useAuthStore((s) => s.user);
+  const setLastWalletAddress = useAuthStore((s) => s.setLastWalletAddress);
   const walletError = useAuthStore((s) => s.walletError);
   const setWalletError = useAuthStore((s) => s.setWalletError);
   const clearWalletError = useAuthStore((s) => s.clearWalletError);
 
   const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  const autoReconnectTried = useRef(false);
+  useEffect(() => {
+    // Reconnect silently when the persisted address is still the authorized
+    // Freighter account; otherwise forget it and show the normal connect flow.
+    if (!lastWalletAddress || signedInUser || autoReconnectTried.current) return;
+    autoReconnectTried.current = true;
+    void (async () => {
+      const active = await tryReconnectLastWallet(lastWalletAddress);
+      if (!active) {
+        setLastWalletAddress(null);
+        return;
+      }
+      try {
+        await login();
+      } catch {
+        // Leave the connect button available; the user can retry manually.
+      }
+    })();
+  }, [lastWalletAddress, signedInUser, login, setLastWalletAddress]);
 
   const connect = useCallback(async () => {
     setLoading(true);

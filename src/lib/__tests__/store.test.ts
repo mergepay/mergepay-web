@@ -111,6 +111,7 @@ describe("auth store persistence (#543)", () => {
     const written = JSON.parse(raw).state as Record<string, unknown>;
     assert.deepEqual(Object.keys(written).sort(), [
       "lastAuthenticatedAt",
+      "lastWalletAddress",
       "user",
       "walletConnected",
     ]);

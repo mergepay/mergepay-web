@@ -237,6 +237,7 @@ describe("persistence behaviour (#494)", () => {
     expect(sessionEntry).not.toContain(JWT);
     expect(Object.keys(JSON.parse(sessionEntry ?? "{}").state).sort()).toEqual([
       "lastAuthenticatedAt",
+      "lastWalletAddress",
       "user",
       "walletConnected",
     ]);
