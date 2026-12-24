@@ -721,6 +721,7 @@ test.describe("group creation and expense splitting", () => {
     );
     expect(Object.keys(persisted.state).sort()).toEqual([
       "lastAuthenticatedAt",
+      "lastWalletAddress",
       "user",
       "walletConnected",
     ]);
