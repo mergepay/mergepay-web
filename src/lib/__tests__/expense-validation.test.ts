@@ -8,6 +8,7 @@ import { createExpenseFormSchema, expenseFormSchema } from "../validations/expen
 const memberIds = ["user-a", "user-b"];
 const validExpense = {
   title: "Dinner",
+  description: "Team dinner",
   amount: "12.5",
   assetCode: "XLM",
   assetIssuer: null,
@@ -42,14 +43,13 @@ describe("expense creation validation contract", () => {
     assert.equal(expenseCreationSchema.safeParse(result.data).success, true);
   });
 
-  it("keeps description optional when it is omitted", () => {
-    const result = parse();
+  it("requires a non-empty description", () => {
+    const missing = parse({ description: undefined });
+    assert.equal(missing.success, false);
+    assert.equal(issueAt(missing, "description")?.message, "Description is required");
 
-    assert.equal(result.success, true);
-    if (result.success) {
-      assert.equal(result.data.description, undefined);
-      assert.equal(expenseCreationSchema.safeParse(result.data).success, true);
-    }
+    const blank = parse({ description: "   " });
+    assert.equal(issueAt(blank, "description")?.message, "Description cannot be empty");
   });
 
   it("rejects whitespace-only descriptions on the description path", () => {

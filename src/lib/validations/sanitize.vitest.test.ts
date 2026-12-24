@@ -20,6 +20,7 @@ import {
 
 const baseForm = {
   title: "Groceries",
+  description: "Weekly groceries",
   amount: "90",
   assetCode: "XLM",
   assetIssuer: null,

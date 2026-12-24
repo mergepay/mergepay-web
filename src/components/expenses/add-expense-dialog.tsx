@@ -37,6 +37,7 @@ import {
 import { formatAmountInput } from "@/lib/amountInput";
 import { amountSanitizeMessage, getAssetDecimalPlaces, sanitizePastedAmount } from "@/lib/amountSanitize";
 import {
+  SINGLE_MEMBER_GROUP_MESSAGE,
   createExpenseFormSchema,
   type ExpenseFormValues,
 } from "@/lib/validations/expense";
@@ -75,23 +76,6 @@ export function AddExpenseDialog({
   members: GroupMember[];
   currentUserId: string;
 }) {
-  const expenseFormSchema = useMemo(
-    () => createExpenseFormSchema({ memberIds: members.map((m) => m.userId), supportedAssets: SETTLEMENT_ASSETS }),
-    [members]
-  );
-  const form = useForm<ExpenseFormValues>({
-    resolver: zodResolver(expenseFormSchema),
-    mode: "onChange",
-    defaultValues: {
-      title: "",
-      amount: "",
-      assetCode: "XLM",
-      payerUserId: currentUserId,
-      splitType: "equal",
-      shares: members.map((m) => ({ userId: m.userId, weight: 1 })),
-      memo: "",
-    },
-  });
   const create = useCreateExpense(groupId);
   const activeAsset = useAssetStore((s) => s.activeAsset);
   const setActiveAsset = useAssetStore((s) => s.setActiveAsset);
@@ -232,6 +216,7 @@ export function AddExpenseDialog({
   const amountDecimalPlaces = getAssetDecimalPlaces(asset.code);
 
   const memberIds = useMemo(() => members.map((m) => m.userId), [members]);
+  const isSingleMemberGroup = memberIds.length === 1;
 
   // The auth store can finish hydrating after the dialog has mounted. Keep the
   // default payer aligned with that session once the user is in this group.
@@ -293,7 +278,7 @@ export function AddExpenseDialog({
   const formValues = useMemo<ExpenseFormValues>(
     () => ({
       title,
-      description: description || undefined,
+      description,
       amount,
       // Keep the selected symbol itself in validation. Falling back to XLM
       // for display must never turn an invalid restored value into a valid
@@ -465,7 +450,7 @@ export function AddExpenseDialog({
     setShowErrors(false);
     resetValidatedForm({
       title: "",
-      description: undefined,
+      description: "",
       amount: "",
       assetCode: assetKey,
       assetIssuer: asset.issuer,
@@ -526,7 +511,7 @@ export function AddExpenseDialog({
           )}
         </div>
         <div>
-          <Label htmlFor="expense-description">Description (optional)</Label>
+          <Label htmlFor="expense-description">Description</Label>
           <Textarea
             id="expense-description"
             value={description}
@@ -547,7 +532,7 @@ export function AddExpenseDialog({
             </p>
           )}
           <p id="expense-description-hint" className="mt-1 text-xs text-ink/60">
-            Optional details, up to 500 characters.
+            Required details, up to 500 characters.
           </p>
         </div>
         <div className="rounded-xl border-2 border-ink bg-butter p-3 shadow-brutal-sm">
@@ -733,6 +718,12 @@ export function AddExpenseDialog({
 
         <ParticipantPicker members={members} selected={participants} onChange={setParticipants} />
 
+        {isSingleMemberGroup && (
+          <p id="expense-single-member-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
+            {SINGLE_MEMBER_GROUP_MESSAGE}
+          </p>
+        )}
+
         <SplitCalculator
           key={calculatorKey}
           totalAmount={amount}
@@ -744,7 +735,7 @@ export function AddExpenseDialog({
           onChange={handleSplitChange}
         />
 
-        {getError("shares") && (
+        {!isSingleMemberGroup && getError("shares") && (
           <p id="expense-shares-error" className="mt-1 rounded-lg border-2 border-ink bg-flamingo-pale p-2 text-xs font-bold text-ink shadow-brutal-sm" role="alert">
             {getError("shares")}
           </p>

@@ -35,6 +35,7 @@ describe("settlement memo formatting (#1033)", () => {
 describe("expense form edge cases (#1026)", () => {
   const base = {
     title: "Rent",
+    description: "Monthly rent",
     amount: "100",
     assetCode: "XLM",
     assetIssuer: null,

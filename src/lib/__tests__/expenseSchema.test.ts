@@ -93,6 +93,7 @@ describe("expenseFormSchema — valid submissions", () => {
   it("accepts an omitted memo, receiptUrl and payer (API-optional)", () => {
     const result = expenseFormSchema.safeParse({
       title: "Rent",
+      description: "Monthly rent",
       amount: "500",
       assetCode: "USDC",
       splitType: "equal",

@@ -59,6 +59,21 @@ const ALICE: GroupMember = {
   },
 } as unknown as GroupMember;
 
+const BOB: GroupMember = {
+  id: "m-bob",
+  groupId: "g1",
+  userId: "user-bob",
+  role: "member",
+  joinedAt: "2026-01-01T00:00:00.000Z",
+  user: {
+    id: "user-bob",
+    stellarPublicKey: "GBOB",
+    displayName: "Bob",
+    avatarUrl: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  },
+} as unknown as GroupMember;
+
 function renderDialog() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -69,7 +84,7 @@ function renderDialog() {
         open
         onClose={vi.fn()}
         groupId="g1"
-        members={[ALICE]}
+        members={[ALICE, BOB]}
         currentUserId="user-alice"
       />
     </QueryClientProvider>
@@ -86,6 +101,9 @@ describe("AddExpenseDialog — rate limiting and request debouncing", () => {
 
     fireEvent.change(screen.getByLabelText(/^title$/i), {
       target: { value: "Groceries" },
+    });
+    fireEvent.change(screen.getByLabelText(/^description$/i), {
+      target: { value: "Weekly groceries" },
     });
     fireEvent.change(screen.getByLabelText(/^amount$/i), {
       target: { value: "45" },

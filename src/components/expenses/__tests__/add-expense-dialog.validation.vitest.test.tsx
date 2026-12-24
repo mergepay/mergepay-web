@@ -111,13 +111,15 @@ describe("AddExpenseDialog Validation Integration", () => {
     expect(submitBtn).toBeDisabled();
   });
 
-  it("enables submit button when title and valid amount are provided", async () => {
+  it("enables submit button when title, description, and valid amount are provided", async () => {
     renderDialog();
 
     const titleInput = screen.getByLabelText(/Title/i);
+    const descriptionInput = screen.getByLabelText(/^Description$/i);
     const amountInput = screen.getByLabelText("Amount");
 
     fireEvent.change(titleInput, { target: { value: "Groceries" } });
+    fireEvent.change(descriptionInput, { target: { value: "Weekly shop" } });
     fireEvent.change(amountInput, { target: { value: "25.00" } });
 
     const submitBtn = screen.getByTestId("add-expense-confirm");

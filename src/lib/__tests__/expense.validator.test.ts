@@ -5,6 +5,7 @@ import { expenseCreationSchema } from "../validators/expense";
 describe("expenseCreationSchema (#714)", () => {
   const validExpense = {
     title: "Team Lunch",
+    description: "Team lunch",
     amount: "100",
     assetCode: "XLM",
     assetIssuer: null,

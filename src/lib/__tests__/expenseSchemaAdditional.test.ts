@@ -6,6 +6,7 @@ describe("expenseFormSchema advanced split checks", () => {
   it("fails when custom split shares exceed total expense amount", () => {
     const res = expenseFormSchema.safeParse({
       title: "Lunch",
+      description: "Team lunch",
       amount: "50.00",
       assetCode: "XLM",
       splitType: "custom",
@@ -20,6 +21,7 @@ describe("expenseFormSchema advanced split checks", () => {
   it("fails when percentage shares fall short of 100", () => {
     const res = expenseFormSchema.safeParse({
       title: "Trip",
+      description: "Group trip",
       amount: "100.00",
       assetCode: "XLM",
       splitType: "percentage",

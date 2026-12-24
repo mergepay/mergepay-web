@@ -107,13 +107,26 @@ const member: GroupMember = {
   },
 };
 
+const bob: GroupMember = {
+  ...member,
+  id: "m2",
+  userId: "u2",
+  role: "member",
+  user: {
+    ...member.user,
+    id: "u2",
+    stellarPublicKey: "GBOB",
+    displayName: "Bob",
+  },
+};
+
 function renderDialog() {
   return render(
     <AddExpenseDialog
       open
       onClose={onClose}
       groupId="g1"
-      members={[member]}
+      members={[member, bob]}
       currentUserId="u1"
     />
   );
@@ -122,6 +135,9 @@ function renderDialog() {
 function fillValidForm(title: string, amount: string) {
   fireEvent.change(screen.getByLabelText("Title"), {
     target: { value: title },
+  });
+  fireEvent.change(screen.getByLabelText(/^description$/i), {
+    target: { value: "Shared expense" },
   });
   fireEvent.change(screen.getByLabelText(/^amount$/i), {
     target: { value: amount },
