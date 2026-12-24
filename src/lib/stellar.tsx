@@ -40,7 +40,7 @@ import type { User } from "./types";
 import type { WalletBuildPhase } from "./walletSubmission";
 import type { WalletProbe } from "./walletReadiness";
 import type { WalletSnapshot } from "./walletSession";
-import { fetchHorizon } from "./fetchWithRetry";
+import { fetchHorizon, fetchWithRetry } from "./fetchWithRetry";
 
 export const FREIGHTER_INSTALL_URL = "https://freighter.app";
 export const WALLET_CONNECTED_SESSION_KEY = "mergepay_wallet_connected";
@@ -96,20 +96,76 @@ export async function getWalletAssets(
   return calculateAssetBalances(balances, requiredAssets ?? SETTLEMENT_ASSETS);
 }
 
+export interface SubmitSignedXdrOptions {
+  /** Retries after the initial attempt. Defaults to 2 (3 attempts in total). */
+  maxRetries?: number;
+  /** Delay before the first retry; doubles each time. */
+  baseDelayMs?: number;
+  /** Upper bound for a single backoff wait. */
+  maxDelayMs?: number;
+  /** Fraction of each delay to randomise. */
+  jitter?: number;
+  /** Inject a deterministic wait for tests. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** Whether the device is online. */
+  isOnline?: () => boolean;
+}
+
 /**
  * Submit an already-signed transaction envelope to the configured network.
  *
  * Only the signed XDR crosses the wire — the private key never leaves the
  * wallet. Returns the on-chain transaction hash on success.
+ *
+ * Transient network failures, timeouts and Horizon 5xx/429 responses are
+ * retried with bounded exponential backoff. Because the exact same signed
+ * envelope is resubmitted (same sequence number and hash), a retry cannot
+ * create a second payment; deterministic 4xx rejections are not retried.
  */
-export async function submitSignedXdr(signedXdr: string): Promise<string> {
-  const response = await fetch(`${HORIZON_URL}/transactions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ tx: signedXdr }).toString(),
-  });
+export async function submitSignedXdr(
+  signedXdr: string,
+  options: SubmitSignedXdrOptions = {}
+): Promise<string> {
+  const response = await fetchWithRetry(
+    `${HORIZON_URL}/transactions`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ tx: signedXdr }).toString(),
+    },
+    {
+      retryUnsafeMethods: true,
+      maxRetries: options.maxRetries ?? 2,
+      baseDelayMs: options.baseDelayMs,
+      maxDelayMs: options.maxDelayMs,
+      jitter: options.jitter,
+      sleep: options.sleep,
+      isOnline: options.isOnline,
+    }
+  );
   if (!response.ok) {
-    throw new Error("The trustline transaction could not be submitted to the network.");
+    let data: unknown;
+    try {
+      data = await response.json();
+    } catch {
+      data = undefined;
+    }
+    const record =
+      typeof data === "object" && data !== null
+        ? (data as Record<string, unknown>)
+        : undefined;
+    const detail =
+      (typeof record?.detail === "string" && record.detail) ||
+      (typeof record?.title === "string" && record.title) ||
+      "The transaction could not be submitted to the network.";
+    const error = new Error(detail) as Error & {
+      status: number;
+      response: { status: number; data?: unknown };
+    };
+    error.name = "StellarSubmissionError";
+    error.status = response.status;
+    error.response = { status: response.status, data };
+    throw error;
   }
   const data = (await response.json()) as { hash?: string };
   if (!data.hash) {
