@@ -24,7 +24,8 @@ import { AssetBadge } from "@/components/asset-badge";
 import { Money } from "@/components/amount";
 import { PubkeyChip } from "@/components/tx-link";
 import { SETTLEMENT_ASSETS, STABLE_ASSET } from "@/lib/constants";
-import { getWalletAssets, addTrustline, WalletError, WalletNotInstalledError } from "@/lib/stellar";
+import { getWalletAssets, addTrustline } from "@/lib/stellar";
+import { showStellarErrorToast } from "@/lib/stellarErrorParser";
 import { useAuth } from "@/hooks/useAuth";
 import type { TrustlineAsset } from "@/lib/trustline";
 
@@ -87,15 +88,11 @@ export function TrustlineManager({ className, onActivated }: TrustlineManagerPro
         setShowCustomForm(false);
       }
     } catch (err: unknown) {
-      if (err instanceof WalletNotInstalledError) {
-        toast.error("Freighter wallet extension not found.");
-      } else if (err instanceof WalletError) {
-        toast.error(err.message);
-      } else if (err instanceof Error) {
-        toast.error(err.message);
-      } else {
-        toast.error("Failed to enable trustline.");
-      }
+      showStellarErrorToast(err, {
+        onRetry: () => {
+          void handleEnableTrustline(assetCode, issuer);
+        },
+      });
     } finally {
       setActivatingCode(null);
     }

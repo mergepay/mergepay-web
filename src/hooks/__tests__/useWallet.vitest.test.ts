@@ -226,4 +226,75 @@ describe("useWallet Hook State Transitions (#352)", () => {
     expect(useWalletStore.getState().isConnected).toBe(false);
     expect(toast.info).toHaveBeenCalledWith("Freighter wallet disconnected.");
   });
+
+  it("maps a locked rejection to locked state and unlock guidance", async () => {
+    mockConnectWallet.mockRejectedValue(
+      Object.assign(new Error("Freighter wallet is locked"), { code: "locked" })
+    );
+
+    const { result } = renderHook(() => useWallet({ autoReconnect: false }));
+    await waitFor(() => expect(result.current.isConnecting).toBe(false));
+
+    let pubKey: string | null = "not-null";
+    await act(async () => {
+      pubKey = await result.current.connect();
+    });
+
+    expect(pubKey).toBeNull();
+    expect(result.current.isLocked).toBe(true);
+    expect(result.current.error).toMatch(/locked/i);
+    const [message, options] = vi.mocked(toast.error).mock.calls.at(-1) ?? [];
+    expect(message).toMatch(/locked/i);
+    expect(options?.description).toMatch(/unlock freighter/i);
+  });
+
+  it("maps a NotFoundError rejection to not-installed state and install action", async () => {
+    mockConnectWallet.mockRejectedValue(
+      Object.assign(new Error("The requested resource was not found"), {
+        name: "NotFoundError",
+      })
+    );
+
+    const { result } = renderHook(() => useWallet({ autoReconnect: false }));
+    await waitFor(() => expect(result.current.isConnecting).toBe(false));
+
+    await act(async () => {
+      await result.current.connect();
+    });
+
+    expect(result.current.isInstalled).toBe(false);
+    const [message, options] = vi.mocked(toast.error).mock.calls.at(-1) ?? [];
+    expect(message).toMatch(/extension not found/i);
+    expect(options?.action).toMatchObject({ label: "Install Freighter" });
+  });
+
+  it("ignores concurrent connect calls while a connection is pending", async () => {
+    let release!: (value: string) => void;
+    mockConnectWallet.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          release = resolve;
+        })
+    );
+
+    const { result } = renderHook(() => useWallet({ autoReconnect: false }));
+    await waitFor(() => expect(result.current.isConnecting).toBe(false));
+
+    let first: Promise<string | null> | null = null;
+    let second: Promise<string | null> | null = null;
+    await act(async () => {
+      first = result.current.connect();
+      second = result.current.connect();
+    });
+
+    expect(mockConnectWallet).toHaveBeenCalledTimes(1);
+    await expect(second).resolves.toBeNull();
+
+    await act(async () => {
+      release("GCONCURRENT_CONNECT_KEY");
+      await first;
+    });
+    expect(result.current.publicKey).toBe("GCONCURRENT_CONNECT_KEY");
+  });
+
 });

@@ -23,16 +23,16 @@ import {
   getWalletNetwork,
   isFreighterAvailable,
   NetworkMismatchError,
-  NotInstalledMessage,
   WalletError,
 } from "@/lib/stellar";
+import { mapWalletConnectionError } from "@/lib/stellar/walletErrors";
 import {
   describeNetwork,
   EXPECTED_NETWORK_LABEL,
   NETWORK_PASSPHRASE,
 } from "@/lib/constants";
 import { handleApiError } from "@/lib/errorHandler";
-import { showWalletErrorToast } from "@/lib/walletToasts";
+import { showWalletConnectionErrorToast } from "@/lib/walletToasts";
 import { inviteJoinPath } from "@/lib/inviteLink";
 import { WalletWarningDialog } from "@/components/wallet/WalletWarningDialog";
 import { useShortcut } from "@/hooks/useShortcut";
@@ -140,11 +140,11 @@ export default function LoginPage() {
       if (stale()) return;
       if (!available) {
         setHasFreighter(false);
-        setWalletError({
-          code: "not_installed",
-          message: "Freighter browser extension was not detected in this browser.",
+        const mapped = mapWalletConnectionError({ name: "NotFoundError" });
+        setWalletError(mapped);
+        showWalletConnectionErrorToast(mapped, {}, () => {
+          void handleConnect();
         });
-        toast.error("Stellar Freighter extension not found. Please install it from freighter.app and refresh the page.");
         return;
       }
       setHasFreighter(true);
@@ -167,20 +167,21 @@ export default function LoginPage() {
           `Your wallet is on ${e.walletNetwork} — switch it to ${EXPECTED_NETWORK_LABEL} and try again.`
         );
       } else if (e instanceof WalletError) {
-        setWalletError({
-          code: e.code,
-          message: e.message,
+        const mapped = mapWalletConnectionError(e);
+        setWalletError(mapped);
+        showWalletConnectionErrorToast(e, {}, () => {
+          void handleConnect();
         });
-        if (e.code === "not_installed") {
-          // Rich message with an install link — shown instead of plain text.
-          toast.error(<NotInstalledMessage />);
-        } else {
-          // A locked wallet gets its remediation line, so the failure names
-          // the step that fixes it (#487).
-          showWalletErrorToast(e.code, e.message);
-        }
       } else {
-        handleApiError(e, "Could not sign in. Please try again.");
+        const mapped = mapWalletConnectionError(e);
+        if (mapped.code !== "unknown") {
+          setWalletError(mapped);
+          showWalletConnectionErrorToast(e, {}, () => {
+            void handleConnect();
+          });
+        } else {
+          handleApiError(e, "Could not sign in. Please try again.");
+        }
       }
     } finally {
       if (!stale()) {

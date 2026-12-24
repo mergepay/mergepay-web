@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AssetBadge } from "@/components/asset-badge";
-import { addTrustline, WalletError } from "@/lib/stellar";
+import { addTrustline } from "@/lib/stellar";
+import { showStellarErrorToast } from "@/lib/stellarErrorParser";
 
 export interface TrustlineCheckResult {
   hasTrustline: boolean;
@@ -72,15 +73,13 @@ export function TrustlineDialog({
         onClose();
       }, 1500);
     } catch (err: unknown) {
-      const message =
-        err instanceof WalletError
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : "Failed to add trustline in wallet";
+      const parsed = showStellarErrorToast(err, {
+        onRetry: () => {
+          void handleAddTrustline();
+        },
+      });
       setStatus("error");
-      setErrorMessage(message);
-      toast.error(message);
+      setErrorMessage(`${parsed.message} ${parsed.recoveryStep}`.trim());
     } finally {
       setLoading(false);
     }

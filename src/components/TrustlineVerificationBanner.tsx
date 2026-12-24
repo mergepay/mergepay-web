@@ -23,7 +23,8 @@ import {
   missingTrustlines,
   type ConfiguredAsset,
 } from "@/lib/trustline";
-import { addTrustline, WalletError } from "@/lib/stellar";
+import { addTrustline } from "@/lib/stellar";
+import { showStellarErrorToast } from "@/lib/stellarErrorParser";
 
 export interface TrustlineVerificationBannerProps {
   /** Connected wallet's Stellar public key. */
@@ -67,13 +68,11 @@ export function TrustlineVerificationBanner({
         onReady?.();
       }
     } catch (err: unknown) {
-      const message =
-        err instanceof WalletError
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : "Failed to add trustline in wallet";
-      toast.error(message);
+      showStellarErrorToast(err, {
+        onRetry: () => {
+          void handleAddTrustline(asset);
+        },
+      });
     } finally {
       setAddingCode(null);
     }

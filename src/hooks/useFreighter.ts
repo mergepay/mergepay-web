@@ -12,6 +12,7 @@ import {
   WALLET_CONNECTED_SESSION_KEY,
   WALLET_ADDRESS_SESSION_KEY,
 } from "@/lib/stellar";
+import { mapWalletConnectionError } from "@/lib/stellar/walletErrors";
 import { showWalletErrorToast } from "@/lib/walletToasts";
 
 
@@ -158,8 +159,10 @@ export function useFreighter(): UseFreighterResult {
           if (err instanceof WalletError) {
             errCode = err.code;
             userMessage = err.message;
-          } else if (err instanceof Error) {
-            userMessage = err.message;
+          } else {
+            const mapped = mapWalletConnectionError(err);
+            errCode = mapped.code;
+            userMessage = mapped.message;
           }
 
           // User cancellation, a locked wallet, a missing extension, or a
@@ -276,8 +279,10 @@ export function useFreighter(): UseFreighterResult {
           if (err instanceof WalletError) {
             errCode = err.code;
             message = err.message;
-          } else if (err instanceof Error) {
-            message = err.message;
+          } else {
+            const mapped = mapWalletConnectionError(err);
+            errCode = mapped.code;
+            message = mapped.message;
           }
 
           const isNonRetryable = NON_RETRYABLE_CODES.includes(errCode);

@@ -87,6 +87,41 @@ export interface MeResponse {
   user: User;
 }
 
+/** Stable, typed failure modes for a Freighter wallet connection attempt. */
+export type WalletConnectionErrorCode =
+  | "not_installed"
+  | "locked"
+  | "user_rejected"
+  | "timeout"
+  | "disconnected"
+  | "network"
+  | "network_mismatch"
+  | "unknown";
+
+/** Recovery step the UI should offer for a wallet failure. */
+export type WalletConnectionAction =
+  | "install"
+  | "unlock"
+  | "retry"
+  | "switch_network";
+
+/**
+ * User-facing wallet connection failure. `code` is the stable contract;
+ * `message` and optional guidance are safe to render without raw provider
+ * details.
+ */
+export interface WalletConnectionError {
+  code: WalletConnectionErrorCode;
+  message: string;
+  guidance?: string;
+  action?: WalletConnectionAction;
+  actionLabel?: string;
+  recoverable?: boolean;
+  installUrl?: string;
+  walletNetwork?: string;
+  expectedNetwork?: string;
+}
+
 export interface UpdateMeRequest {
   displayName?: string;
   avatarUrl?: string | null;

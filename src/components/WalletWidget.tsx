@@ -50,6 +50,7 @@ import { useAuth as useAuthStore } from "@/lib/auth-store";
 import { useWalletStore } from "@/lib/wallet-store";
 import { walletSessionNotice } from "@/lib/walletSession";
 import { showWalletErrorToast } from "@/lib/walletToasts";
+import { showStellarErrorToast } from "@/lib/stellarErrorParser";
 import { networkDisplayName } from "@/lib/walletStatus";
 import type { TrustlineAsset } from "@/lib/trustline";
 
@@ -319,12 +320,17 @@ export function WalletWidget({
     } catch (e) {
       // A rejected signature is a normal, recoverable state — revert the
       // optimistic flag and surface the friendly reason without a scary
-      // toast. Everything else maps to a stable, safe message too.
+      // error. Everything else maps to a stable, safe message too.
       const code = e instanceof WalletError ? e.code : null;
       setOptimistic((o) => ({ ...o, [asset.code]: false }));
       setTrustlineError({
         code,
         message: walletMessage(code ?? "unknown"),
+      });
+      showStellarErrorToast(e, {
+        onRetry: () => {
+          void handleSetupTrustline(asset);
+        },
       });
     } finally {
       if (mounted.current) setSettingUp(null);

@@ -15,8 +15,8 @@ import CopyButton from "@/components/ui/CopyButton";
 import { cn } from "@/lib/utils";
 import { shortKey } from "@/lib/format";
 import { STELLAR_NETWORK } from "@/lib/constants";
-import { FREIGHTER_INSTALL_URL, LockedMessage, WalletError, connectWallet } from "@/lib/stellar";
-import { showWalletErrorToast } from "@/lib/walletToasts";
+import { FREIGHTER_INSTALL_URL, connectWallet } from "@/lib/stellar";
+import { showWalletConnectionErrorToast } from "@/lib/walletToasts";
 import { networkDisplayName, type WalletStatus } from "@/lib/walletStatus";
 
 function StatusIcon({ kind }: { kind: WalletStatus["kind"] }) {
@@ -52,6 +52,22 @@ function RecoveryAction({
 }) {
   const [connecting, setConnecting] = useState(false);
 
+  const handleConnect = async () => {
+    setConnecting(true);
+    try {
+      // Prompts Freighter for access. Only the public address is returned
+      // and it is never written to storage.
+      await connectWallet();
+      onConnected?.();
+    } catch (e) {
+      // Locked and missing-extension failures name the step that fixes
+      // them rather than reading like an unexplained dead end (#487).
+      showWalletConnectionErrorToast(e);
+    } finally {
+      setConnecting(false);
+    }
+  };
+
   if (!status.actionKind || !status.actionLabel) return null;
 
   if (status.actionKind === "install") {
@@ -75,39 +91,12 @@ function RecoveryAction({
     );
   }
 
-  if (status.actionKind === "unlock") {
-    return (
-      <span className="text-xs text-ink/70">
-        <LockedMessage />
-      </span>
-    );
-  }
-
   return (
     <Button
       size={size}
       variant="outline"
       loading={connecting}
-      onClick={async () => {
-        setConnecting(true);
-        try {
-          // Prompts Freighter for access. Only the public address is returned
-          // and it is never written to storage.
-          await connectWallet();
-          onConnected?.();
-        } catch (e) {
-          // Locked and missing-extension failures name the step that fixes
-          // them rather than reading like an unexplained dead end (#487).
-          showWalletErrorToast(
-            e instanceof WalletError ? e.code : "unknown",
-            e instanceof Error && e.message
-              ? e.message
-              : "Could not reach your wallet."
-          );
-        } finally {
-          setConnecting(false);
-        }
-      }}
+      onClick={handleConnect}
     >
       {status.actionLabel}
     </Button>
