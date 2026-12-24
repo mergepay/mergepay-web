@@ -79,7 +79,22 @@ export function createQueryClient(): QueryClient {
         toast.error("You are currently offline. Please reconnect before submitting changes.");
       }
     },
-    onError: () => {
+    onError: (error, _variables, _context, mutation) => {
+      // Global fallback (#1041): a failed mutation always surfaces a toast.
+      // Mutations that report their own failure (an `onError` of their own,
+      // or `meta.suppressGlobalErrorToast`) are skipped so users never see
+      // the same error twice.
+      if (
+        typeof window !== "undefined" &&
+        !mutation.options.onError &&
+        !mutation.meta?.suppressGlobalErrorToast
+      ) {
+        toast.error(
+          error instanceof Error && error.message
+            ? error.message
+            : "Something went wrong. Please try again.",
+        );
+      }
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         toast.error("Network unavailable. Your transaction could not be submitted.");
       }
