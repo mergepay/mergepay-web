@@ -25,7 +25,8 @@ import {
   fetchHorizonAccountBalances,
   type ConfiguredAsset,
 } from "@/lib/trustline";
-import { addTrustline, WalletError } from "@/lib/stellar";
+import { addTrustline } from "@/lib/stellar";
+import { showStellarErrorToast } from "@/lib/stellarErrorParser";
 import type { AssetTrustlineWidgetProps } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -110,13 +111,11 @@ export function AssetTrustlineWidget({
       await refetch();
       onTrustlineAdded?.(asset.code);
     } catch (err: unknown) {
-      const message =
-        err instanceof WalletError
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : `Failed to establish trustline for ${asset.code}`;
-      toast.error(message);
+      showStellarErrorToast(err, {
+        onRetry: () => {
+          void handleAddTrustline(asset);
+        },
+      });
     } finally {
       setAddingCode(null);
     }
