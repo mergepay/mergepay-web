@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "sonner";
+import { ToastProvider } from "@/components/ui/ToastProvider";
 import { ThemeProvider } from "@/components/ui/theme-provider";
 import { createQueryClient } from "@/lib/queryClient";
 import { setSessionExpiredHandler } from "@/lib/api";
@@ -44,13 +44,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         {/* Global shortcuts and the "?" cheat sheet, on every route (#927). */}
         <KeyboardShortcuts />
         {children}
-        <Toaster
-          position="bottom-right"
-          toastOptions={{
-            className:
-              "animate-fade-in !bg-cream !text-ink !border-[3px] !border-ink !rounded-2xl !shadow-[4px_4px_0_0_#18130E] !font-bold",
-          }}
-        />
+        <ToastProvider />
       </ThemeProvider>
     </QueryClientProvider>
   );
