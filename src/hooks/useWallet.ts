@@ -15,8 +15,9 @@ import {
   isFreighterAvailable,
   WALLET_CONNECTED_SESSION_KEY,
   WALLET_ADDRESS_SESSION_KEY,
-  WalletError,
 } from "@/lib/stellar";
+import { mapWalletConnectionError } from "@/lib/stellar/walletErrors";
+import { showWalletConnectionErrorToast } from "@/lib/walletToasts";
 
 export interface UseWalletOptions {
   autoReconnect?: boolean;
@@ -294,6 +295,7 @@ export function useWallet(options: UseWalletOptions = {}): UseWalletReturn {
   }, [activeWalletPublicKey, setActiveWalletPublicKey, setConnected, showToasts]);
 
   const connect = useCallback(async (): Promise<string | null> => {
+    if (isConnectingRef.current) return null;
     isConnectingRef.current = true;
     setIsConnecting(true);
     setError(null);
@@ -314,21 +316,16 @@ export function useWallet(options: UseWalletOptions = {}): UseWalletReturn {
     } catch (err) {
       if (!mountedRef.current) return null;
 
-      let msg = "Could not connect to Freighter wallet.";
-      if (err instanceof WalletError) {
-        msg = err.message;
-        if (err.code === "locked") {
-          setIsLocked(true);
-        } else if (err.code === "not_installed") {
-          setIsInstalled(false);
-        }
-      } else if (err instanceof Error) {
-        msg = err.message;
+      const mapped = mapWalletConnectionError(err);
+      if (mapped.code === "locked") {
+        setIsLocked(true);
+      } else if (mapped.code === "not_installed") {
+        setIsInstalled(false);
       }
 
-      setError(msg);
+      setError(mapped.message);
       if (showToasts) {
-        toast.error(msg);
+        showWalletConnectionErrorToast(mapped);
       }
       return null;
     } finally {

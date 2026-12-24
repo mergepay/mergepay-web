@@ -154,6 +154,7 @@ function mapWalletCode(code: WalletErrorCode, customMessage?: string): ParsedSte
         rawCode: code,
       };
     case "network":
+    case "timeout":
       return {
         category: "network_timeout",
         title: "Network error",

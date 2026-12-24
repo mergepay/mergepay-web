@@ -41,8 +41,20 @@ import type { WalletBuildPhase } from "./walletSubmission";
 import type { WalletProbe } from "./walletReadiness";
 import type { WalletSnapshot } from "./walletSession";
 import { fetchHorizon, fetchWithRetry } from "./fetchWithRetry";
+import {
+  FREIGHTER_INSTALL_URL,
+  mapWalletConnectionError,
+} from "./stellar/walletErrors";
+import type { WalletConnectionError } from "./types";
 
-export const FREIGHTER_INSTALL_URL = "https://freighter.app";
+export {
+  FREIGHTER_INSTALL_URL,
+  mapWalletConnectionError,
+  getWalletErrorGuidance,
+  classifyWalletError,
+  mapWalletError,
+} from "./stellar/walletErrors";
+export type { WalletErrorContext } from "./stellar/walletErrors";
 export const WALLET_CONNECTED_SESSION_KEY = "mergepay_wallet_connected";
 export const WALLET_ADDRESS_SESSION_KEY = "mergepay_last_connected_wallet";
 
@@ -228,6 +240,7 @@ export type WalletErrorCode =
   | "not_installed"
   | "locked"
   | "user_rejected"
+  | "timeout"
   | "disconnected"
   | "network"
   | "network_mismatch"
@@ -279,6 +292,14 @@ export class WalletNetworkError extends WalletError {
   }
 }
 
+export class WalletTimeoutError extends WalletNetworkError {
+  constructor(message = "The Freighter request timed out. Check Freighter and try again.") {
+    super(message);
+    this.code = "timeout";
+    this.name = "WalletTimeoutError";
+  }
+}
+
 /**
  * The wallet is pointed at a different Stellar network than this deployment.
  *
@@ -310,6 +331,7 @@ const MESSAGE_BY_CODE: Record<WalletErrorCode, string> = {
   locked: "Your Freighter wallet is locked. Unlock it and try again.",
   user_rejected: "You cancelled the request. No transaction was submitted.",
   disconnected: "Wallet connection was lost. Reconnect Freighter to continue.",
+  timeout: "The Freighter request timed out. Check Freighter and try again.",
   network: "Couldn't reach the wallet. Check Freighter and try again.",
   network_mismatch: `Your wallet is on a different Stellar network. Switch it to ${EXPECTED_NETWORK_LABEL} and try again.`,
   unknown: "The wallet returned an unexpected error. Please try again.",
@@ -343,6 +365,23 @@ const LOCKED_PATTERNS = [
   /freighter is locked/i,
   /unlock to continue/i,
 ];
+const NOT_INSTALLED_PATTERNS = [
+  /not[\s_-]?installed/i,
+  /extension (is )?(missing|not found)/i,
+  /freighter (extension )?(not found|is missing)/i,
+  /install freighter/i,
+];
+const NETWORK_MISMATCH_PATTERNS = [
+  /network mismatch/i,
+  /wrong network/i,
+  /different (stellar )?network/i,
+  /switch (the )?(wallet )?network/i,
+];
+const TIMEOUT_PATTERNS = [
+  /timed? ?out/i,
+  /timeout/i,
+  /took too long/i,
+];
 const DISCONNECTED_PATTERNS = [
   /(wallet )?not connected/i,
   /no account selected/i,
@@ -365,7 +404,10 @@ export function classifyWalletMessage(raw: string): WalletErrorCode {
   const msg = raw.toLowerCase();
   if (REJECTED_PATTERNS.some((p) => p.test(msg))) return "user_rejected";
   if (LOCKED_PATTERNS.some((p) => p.test(msg))) return "locked";
+  if (NOT_INSTALLED_PATTERNS.some((p) => p.test(msg))) return "not_installed";
+  if (NETWORK_MISMATCH_PATTERNS.some((p) => p.test(msg))) return "network_mismatch";
   if (DISCONNECTED_PATTERNS.some((p) => p.test(msg))) return "disconnected";
+  if (TIMEOUT_PATTERNS.some((p) => p.test(msg))) return "timeout";
   if (NETWORK_PATTERNS.some((p) => p.test(msg))) return "network";
   return "unknown";
 }
@@ -380,8 +422,12 @@ function errorForCode(code: WalletErrorCode, fallbackMessage?: string): WalletEr
       return new UserRejectedError();
     case "disconnected":
       return new WalletDisconnectedError();
+    case "timeout":
+      return new WalletTimeoutError();
     case "network":
       return new WalletNetworkError();
+    case "network_mismatch":
+      return new NetworkMismatchError("a different network");
     default:
       return new WalletError(
         fallbackMessage ?? MESSAGE_BY_CODE.unknown,
@@ -401,13 +447,42 @@ function extractError(result: Record<string, unknown>): string | undefined {
   return undefined;
 }
 
+function walletErrorFromMapping(
+  mapped: WalletConnectionError
+): WalletError {
+  switch (mapped.code) {
+    case "not_installed":
+      return new WalletNotInstalledError();
+    case "locked":
+      return new WalletLockedError();
+    case "user_rejected":
+      return new UserRejectedError();
+    case "timeout":
+      return new WalletTimeoutError();
+    case "disconnected":
+      return new WalletDisconnectedError();
+    case "network":
+      return new WalletNetworkError();
+    case "network_mismatch":
+      return new NetworkMismatchError(
+        mapped.walletNetwork ?? "a different network",
+        mapped.expectedNetwork ?? EXPECTED_NETWORK_LABEL
+      );
+    default:
+      return new WalletError(mapped.message, "unknown");
+  }
+}
+
 function throwOnError(result: unknown): void {
   if (!isObject(result)) return;
-  const msg = extractError(result);
-  if (msg) {
-    const code = classifyWalletMessage(msg);
-    // Don't pass the raw msg to unknown error to avoid leaking internal details
-    throw errorForCode(code);
+  const err = result.error;
+  const hasError =
+    typeof err === "string"
+      ? err.length > 0
+      : err !== undefined && err !== null && err !== false;
+  if (hasError) {
+    // Don't pass raw provider details to the thrown error.
+    throw walletErrorFromMapping(mapWalletConnectionError(result));
   }
 }
 
@@ -531,9 +606,9 @@ export async function connectWallet(): Promise<string> {
     try {
       res = await withTimeout(requestAccess(), 8000, "Freighter connection request timed out.");
     } catch (reqErr) {
-      const msg = reqErr instanceof Error ? reqErr.message : String(reqErr);
-      const code = classifyWalletMessage(msg);
-      const walletErr = errorForCode(code, msg);
+      const walletErr = walletErrorFromMapping(
+        mapWalletConnectionError(reqErr)
+      );
       useAuth.getState().setWalletError({
         code: walletErr.code,
         message: walletErr.message,
@@ -560,6 +635,7 @@ export async function connectWallet(): Promise<string> {
       }
     }
     if (pk) {
+      await assertWalletNetwork();
       if (typeof window !== "undefined") {
         tabStorage.setItem(WALLET_CONNECTED_SESSION_KEY, "true");
         tabStorage.setItem(WALLET_ADDRESS_SESSION_KEY, pk);
@@ -583,10 +659,7 @@ export async function connectWallet(): Promise<string> {
     const finalErr =
       e instanceof WalletError
         ? e
-        : errorForCode(
-            classifyWalletMessage(e instanceof Error ? e.message : String(e)),
-            e instanceof Error ? e.message : String(e)
-          );
+        : walletErrorFromMapping(mapWalletConnectionError(e));
     useAuth.getState().setWalletError({
       code: finalErr.code,
       message: finalErr.message,
@@ -621,7 +694,7 @@ export async function autoReconnectWallet(): Promise<
   }
 
   // Codes that can resolve on their own — the extension may be mid-load.
-  const transientCodes: WalletErrorCode[] = ["network", "unknown"];
+  const transientCodes: WalletErrorCode[] = ["network", "timeout", "unknown"];
 
   const maxRetries = 2;
   const retryDelayMs = 800;
@@ -757,7 +830,7 @@ export async function getWalletConnectionState(): Promise<{
         await getAddress();
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (classifyWalletMessage(msg) === "locked") {
+        if (mapWalletConnectionError(e).code === "locked") {
           locked = true;
         }
       }
@@ -833,7 +906,7 @@ export async function retryWallet<T>(
   retryConfig: { retryOn?: WalletErrorCode[] } = {}
 ): Promise<T> {
   const { maxRetries = 2, retryDelayMs = 500 } = options;
-  const { retryOn = ["network", "unknown", "disconnected"] } = retryConfig;
+  const { retryOn = ["network", "timeout", "unknown", "disconnected"] } = retryConfig;
   const cap = 10_000;
 
   let attempt = 0;
@@ -903,7 +976,7 @@ export async function loginWithWallet(): Promise<User> {
     const publicKey = await retryWallet(
       () => connectWallet(),
       { maxRetries: 2, retryDelayMs: 500 },
-      { retryOn: ["network", "unknown", "disconnected"] }
+      { retryOn: ["network", "timeout", "unknown", "disconnected"] }
     );
 
     // Checked after access is granted (Freighter only reports its network to an
@@ -954,15 +1027,11 @@ export async function loginWithWallet(): Promise<User> {
         code: err.code,
         message: err.message,
       });
-    } else if (err instanceof NetworkMismatchError) {
+    } else {
+      const mapped = mapWalletConnectionError(err);
       useAuth.getState().setWalletError({
-        code: "network_mismatch",
-        message: err.message,
-      });
-    } else if (err instanceof Error) {
-      useAuth.getState().setWalletError({
-        code: "unknown",
-        message: err.message,
+        code: mapped.code,
+        message: mapped.message,
       });
     }
     throw err;
@@ -1029,34 +1098,50 @@ export function NotInstalledMessage(): ReactNode {
 }
 
 /** User-friendly message shown when Freighter is locked. */
-export function LockedMessage(): ReactNode {
+export function LockedMessage({
+  onRetry,
+}: {
+  onRetry?: () => void;
+} = {}): ReactNode {
   return (
     <>
       Your Freighter wallet is locked. Please unlock it in the extension and{" "}
-      <button
-        type="button"
-        className="underline hover:text-grape"
-        onClick={() => window.location.reload()}
-      >
-        try again
-      </button>
+      {onRetry ? (
+        <button
+          type="button"
+          className="underline hover:text-grape"
+          onClick={onRetry}
+        >
+          try again
+        </button>
+      ) : (
+        "try again"
+      )}
       .
     </>
   );
 }
 
 /** User-friendly message shown when user rejects the connection request. */
-export function UserRejectedMessage(): ReactNode {
+export function UserRejectedMessage({
+  onRetry,
+}: {
+  onRetry?: () => void;
+} = {}): ReactNode {
   return (
     <>
       You cancelled the connection request.{" "}
-      <button
-        type="button"
-        className="underline hover:text-grape"
-        onClick={() => window.location.reload()}
-      >
-        Try connecting again
-      </button>
+      {onRetry ? (
+        <button
+          type="button"
+          className="underline hover:text-grape"
+          onClick={onRetry}
+        >
+          Try connecting again
+        </button>
+      ) : (
+        "Try connecting again"
+      )}
       .
     </>
   );

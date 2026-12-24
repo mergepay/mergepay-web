@@ -12,20 +12,12 @@ export interface PersistedSession {
   lastWalletAddress?: string | null;
 }
 
-export type WalletConnectionErrorCode =
-  | "not_installed"
-  | "locked"
-  | "user_rejected"
-  | "timeout"
-  | "network"
-  | "network_mismatch"
-  | "unknown"
-  | string;
+import type {
+  WalletConnectionError,
+  WalletConnectionErrorCode,
+} from "./types";
 
-export interface WalletConnectionError {
-  code: WalletConnectionErrorCode;
-  message: string;
-}
+export type { WalletConnectionError, WalletConnectionErrorCode } from "./types";
 
 export interface AuthState {
   token: string | null;

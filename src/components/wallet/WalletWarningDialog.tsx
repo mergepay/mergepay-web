@@ -13,6 +13,7 @@ import {
 import { Dialog } from "@/components/ui/dialog";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { FREIGHTER_INSTALL_URL, NetworkMismatchError } from "@/lib/stellar";
+import { mapWalletConnectionError } from "@/lib/stellar/walletErrors";
 import { EXPECTED_NETWORK_LABEL } from "@/lib/constants";
 import type { WalletConnectionError } from "@/lib/auth-store";
 
@@ -42,17 +43,29 @@ export function WalletWarningDialog({
   errorMessage,
   isRetrying = false,
 }: WalletWarningDialogProps) {
-  const code = (
-    errorCode ||
-    (error && "code" in error ? (error as WalletConnectionError).code : undefined) ||
-    "unknown"
-  ).toLowerCase();
   const rawMessage = errorMessage || error?.message || "";
+  const errorRecord =
+    error && typeof error === "object"
+      ? (error as WalletConnectionError & { name?: string })
+      : undefined;
+  const overrideCode = errorCode || errorRecord?.code;
+  const input =
+    errorCode || errorMessage
+      ? {
+          code: overrideCode === "unavailable" ? "not_installed" : overrideCode,
+          name: error instanceof Error ? error.name : undefined,
+          message: rawMessage,
+          walletNetwork: errorRecord?.walletNetwork,
+          expectedNetwork: errorRecord?.expectedNetwork,
+        }
+      : error ?? rawMessage;
+  const mapped = mapWalletConnectionError(input);
+  const code =
+    errorCode === "unavailable" ? "not_installed" : mapped.code;
 
   const isLocked = code === "locked" || rawMessage.toLowerCase().includes("locked");
   const isNotInstalled =
     code === "not_installed" ||
-    code === "unavailable" ||
     rawMessage.toLowerCase().includes("not found") ||
     rawMessage.toLowerCase().includes("not detected") ||
     rawMessage.toLowerCase().includes("install");
@@ -74,7 +87,12 @@ export function WalletWarningDialog({
   const mismatch =
     error instanceof NetworkMismatchError
       ? { wallet: error.walletNetwork, expected: error.expectedNetwork }
-      : null;
+      : mapped.walletNetwork || mapped.expectedNetwork
+        ? {
+            wallet: mapped.walletNetwork ?? "a different network",
+            expected: mapped.expectedNetwork ?? EXPECTED_NETWORK_LABEL,
+          }
+        : null;
   const expectedNetwork = mismatch?.expected ?? EXPECTED_NETWORK_LABEL;
   const walletNetwork = mismatch?.wallet ?? "a different network";
 
@@ -118,6 +136,11 @@ export function WalletWarningDialog({
     icon = <ArrowLeftRight className="h-6 w-6 text-ink" />;
   }
 
+  const retryLabel =
+    mapped.actionLabel && (isNetworkMismatch || isRejected)
+      ? mapped.actionLabel
+      : "Retry Connection";
+
   const handleRetry = useCallback(async () => {
     if (onRetry) {
       await onRetry();
@@ -152,6 +175,14 @@ export function WalletWarningDialog({
             >
               {description}
             </p>
+            {mapped.guidance ? (
+              <p
+                className="text-xs font-medium leading-relaxed text-ink"
+                data-testid="wallet-warning-guidance"
+              >
+                {mapped.guidance}
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -185,7 +216,7 @@ export function WalletWarningDialog({
               data-testid="retry-connection-button"
             >
               <RefreshCw className={`h-3.5 w-3.5 mr-1 ${isRetrying ? "animate-spin" : ""}`} />
-              Retry Connection
+              {retryLabel}
             </Button>
           )}
 
