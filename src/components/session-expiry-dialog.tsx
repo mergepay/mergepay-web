@@ -14,6 +14,7 @@ export interface SessionExpiryDialogProps {
   onReauthenticated?: () => void;
   /** Distinguish a token expiry from an inactivity lock in the copy. */
   reason?: "expired" | "idle";
+
 }
 
 export function SessionExpiryDialog({
@@ -56,6 +57,7 @@ export function SessionExpiryDialog({
             } catch (error) {
               handleApiError(error, "Could not reconnect your wallet.");
             }
+            
           }}
         >
           <Wallet className="mr-2 h-5 w-5" aria-hidden="true" /> Re-connect Wallet

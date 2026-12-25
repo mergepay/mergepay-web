@@ -167,6 +167,7 @@ async function refreshAccessToken(): Promise<string | null> {
       if (typeof data.token !== "string" || data.token.length === 0 || !user) {
         return null;
       }
+
       if (getToken() !== current) return null;
       useAuth.getState().setSession(data.token, user);
       expiryHandled = false;
@@ -174,6 +175,7 @@ async function refreshAccessToken(): Promise<string | null> {
     } catch {
       return null;
     }
+
   })();
 
   refreshInFlight = pending;
@@ -182,6 +184,7 @@ async function refreshAccessToken(): Promise<string | null> {
   } finally {
     if (refreshInFlight === pending) refreshInFlight = null;
   }
+  
 }
 
 /**
