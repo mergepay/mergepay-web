@@ -108,3 +108,25 @@ describe("ThemeToggle (#871)", () => {
     expect(localStorage.getItem("mergepay-theme")).toBe("system");
   });
 });
+
+describe("Theme-aware form primitives (#777)", () => {
+  it("uses token surfaces instead of hardcoded bg-white on Input, Textarea, and Select", async () => {
+    const { Input, Textarea, Select } = await import("./input");
+    render(
+      <div>
+        <Input aria-label="Amount" />
+        <Textarea aria-label="Notes" />
+        <Select aria-label="Currency">
+          <option value="XLM">XLM</option>
+        </Select>
+      </div>
+    );
+
+    for (const label of ["Amount", "Notes", "Currency"]) {
+      const field = screen.getByLabelText(label);
+      expect(field.className).toContain("bg-cream");
+      expect(field.className).toContain("text-ink");
+      expect(field.className).not.toContain("bg-white");
+    }
+  });
+});

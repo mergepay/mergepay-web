@@ -72,7 +72,7 @@ export class GroupErrorBoundary extends Component<Props, State> {
               </div>
             </div>
 
-            <div className="rounded-xl border-2 border-ink bg-white p-3 font-mono text-xs text-ink/80 overflow-auto max-h-32">
+            <div className="rounded-xl border-2 border-ink bg-paper p-3 font-mono text-xs text-ink/80 overflow-auto max-h-32">
               {errorMessage}
             </div>
 

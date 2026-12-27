@@ -108,7 +108,7 @@ export function AnchorStatusModal({ session: initialSession, onClose, open = tru
         )}
 
         {/* Step Progress Visualizer */}
-        <div className="rounded-2xl border-3 border-ink bg-white p-4 shadow-brutal-sm">
+        <div className="rounded-2xl border-3 border-ink bg-cream p-4 shadow-brutal-sm">
           <h4 className="mb-4 font-display text-xs uppercase tracking-widest text-ink/60">
             Progress Steps
           </h4>

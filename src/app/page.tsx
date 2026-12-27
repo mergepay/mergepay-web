@@ -183,7 +183,7 @@ function SplitPreview() {
       {rows.map((r) => (
         <div
           key={r.name}
-          className="flex items-center justify-between rounded-xl border-2 border-ink bg-white px-4 py-2"
+          className="flex items-center justify-between rounded-xl border-2 border-ink bg-cream px-4 py-2"
         >
           <span className="flex items-center gap-2">
             <span

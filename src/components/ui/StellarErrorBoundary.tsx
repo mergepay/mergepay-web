@@ -76,7 +76,7 @@ export class StellarErrorBoundary extends Component<
             </div>
             <div
               role="alert"
-              className="rounded-xl border-2 border-ink bg-white p-3 font-mono text-xs text-ink/90 break-words"
+              className="rounded-xl border-2 border-ink bg-paper p-3 font-mono text-xs text-ink/90 break-words"
             >
               <span className="inline-flex items-center gap-2 font-bold">
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />

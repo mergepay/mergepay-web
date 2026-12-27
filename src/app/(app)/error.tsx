@@ -40,11 +40,11 @@ export default function AppError({
         </div>
 
         {process.env.NODE_ENV !== "production" ? (
-          <p className="max-h-32 overflow-auto rounded-xl border-2 border-ink bg-white p-3 font-mono text-xs text-ink/80">
+          <p className="max-h-32 overflow-auto rounded-xl border-2 border-ink bg-paper p-3 font-mono text-xs text-ink/80">
             {error.message}
           </p>
         ) : error.digest ? (
-          <p className="rounded-xl border-2 border-ink bg-white p-3 font-mono text-xs text-ink/80">
+          <p className="rounded-xl border-2 border-ink bg-paper p-3 font-mono text-xs text-ink/80">
             Error reference: {error.digest}
           </p>
         ) : null}

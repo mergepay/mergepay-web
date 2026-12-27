@@ -138,25 +138,25 @@ export function ExpenseReceiptModal({
 
         {/* Details grid */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm">
+          <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-cream px-3 py-2 text-sm">
             <span className="text-ink/50">Paid by</span>
             <span className="font-bold">{activeExpense.payer.displayName}</span>
           </div>
-          <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm">
+          <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-cream px-3 py-2 text-sm">
             <span className="text-ink/50">Date</span>
             <Timestamp value={activeExpense.createdAt} />
           </div>
-          <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm">
+          <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-cream px-3 py-2 text-sm">
             <span className="text-ink/50">Split</span>
             <span className="capitalize">{activeExpense.splitType}</span>
           </div>
           {activeExpense.memo && (
-            <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm">
+            <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-cream px-3 py-2 text-sm">
               <span className="text-ink/50">Memo</span>
               <span className="font-mono text-xs">{activeExpense.memo}</span>
             </div>
           )}
-          <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm">
+          <div className="flex items-center justify-between rounded-xl border-2 border-ink bg-cream px-3 py-2 text-sm">
             <span className="text-ink/50">Settled</span>
             <Badge tone={statusTone(settledCount === activeExpense.shares.length ? "settled" : "pending")}>
               {settledCount}/{activeExpense.shares.length}

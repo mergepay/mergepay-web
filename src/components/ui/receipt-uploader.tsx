@@ -122,7 +122,7 @@ export function ReceiptUploader({
     <div className={cn("space-y-1.5", disabled && "opacity-60")}>
       {showAttached ? (
         <div className="flex items-center gap-3 rounded-xl border-3 border-ink bg-butter p-3 shadow-brutal-sm">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-ink bg-white shadow-brutal-sm">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-ink bg-paper shadow-brutal-sm">
             {attached?.objectUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img

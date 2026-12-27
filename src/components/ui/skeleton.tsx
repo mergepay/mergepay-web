@@ -94,7 +94,7 @@ export function ExpenseCardSkeleton({ className }: { className?: string }) {
         <SkeletonText lines={2} className="max-w-md" />
         <div className="space-y-1.5">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="flex items-center justify-between rounded-lg border-2 border-ink bg-white px-3 py-1.5">
+            <div key={i} className="flex items-center justify-between rounded-lg border-2 border-ink bg-cream px-3 py-1.5">
               <div className="flex items-center gap-2">
                 <SkeletonAvatar size="sm" />
                 <Skeleton className="h-4 w-24" />

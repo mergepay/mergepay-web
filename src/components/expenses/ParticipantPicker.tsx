@@ -77,7 +77,7 @@ export function ParticipantPicker({
         >
           {visible.map((m, i) => (
             <li key={m.userId}>
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm font-bold">
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-ink bg-cream px-3 py-2 text-sm font-bold">
                 <input
                   type="checkbox"
                   checked={selected.includes(m.userId)}
