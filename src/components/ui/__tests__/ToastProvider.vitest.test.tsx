@@ -4,7 +4,9 @@ import { describe, it, expect, vi } from "vitest";
 import { ToastProvider, txToast } from "../ToastProvider";
 
 vi.mock("sonner", () => ({
-  Toaster: () => <div data-testid="mock-toaster" />,
+  Toaster: ({ toastOptions }: { toastOptions?: { className?: string } }) => (
+    <div data-testid="mock-toaster" data-toast-class={toastOptions?.className ?? ""} />
+  ),
   toast: {
     // Render the custom toast content so its markup can be asserted.
     custom: (renderFn: (id: string | number) => React.ReactElement) => {
@@ -15,9 +17,13 @@ vi.mock("sonner", () => ({
 }));
 
 describe("ToastProvider & txToast", () => {
-  it("renders the toaster", () => {
+  it("renders the toaster with theme-aware brutal shadow", () => {
     render(<ToastProvider />);
-    expect(screen.getByTestId("mock-toaster")).toBeTruthy();
+    const toaster = screen.getByTestId("mock-toaster");
+    expect(toaster).toBeTruthy();
+    const className = toaster.getAttribute("data-toast-class") ?? "";
+    expect(className).toContain("!shadow-brutal");
+    expect(className).not.toContain("#18130E");
   });
 
   it("shows the pending toast", () => {

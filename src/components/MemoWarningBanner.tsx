@@ -115,7 +115,7 @@ export function MemoWarningBanner({
                 size="sm"
                 variant="outline"
                 onClick={() => onFixMemo(result.suggestedMemo!)}
-                className="bg-cream hover:bg-white text-ink font-mono text-xs border-2 border-ink shadow-brutal-xs flex items-center gap-1.5"
+                className="bg-cream hover:bg-paper text-ink font-mono text-xs border-2 border-ink shadow-brutal-xs flex items-center gap-1.5"
               >
                 <Sparkles className="h-3.5 w-3.5 text-grape" />
                 Use Suggested Memo:{" "}

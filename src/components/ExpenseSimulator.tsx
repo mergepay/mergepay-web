@@ -267,7 +267,7 @@ export function ExpenseSimulator({
               <div
                 key={p.id}
                 className={`flex items-center justify-between gap-3 rounded-xl border-2 border-ink p-3 transition-colors ${
-                  p.included ? "bg-white shadow-brutal-sm" : "bg-cream/40 opacity-50"
+                  p.included ? "bg-cream shadow-brutal-sm" : "bg-cream/40 opacity-50"
                 }`}
               >
                 <div className="flex items-center gap-3">

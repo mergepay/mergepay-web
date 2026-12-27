@@ -61,11 +61,11 @@ export default function GlobalError({ error }: Props) {
             </div>
 
             {process.env.NODE_ENV !== "production" ? (
-              <div className="max-h-32 overflow-auto rounded-xl border-2 border-ink bg-white p-3 font-mono text-xs text-ink/80">
+              <div className="max-h-32 overflow-auto rounded-xl border-2 border-ink bg-paper p-3 font-mono text-xs text-ink/80">
                 {error.message}
               </div>
             ) : (
-              <p className="rounded-xl border-2 border-ink bg-white p-3 font-mono text-xs text-ink/80">
+              <p className="rounded-xl border-2 border-ink bg-paper p-3 font-mono text-xs text-ink/80">
                 {/* Only the server-side digest is safe to show: it correlates
                     with the logged failure without exposing the message. */}
                 Reference: {error.digest ?? "unknown"}

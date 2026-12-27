@@ -156,7 +156,7 @@ export function WalletWarningDialog({
         </div>
 
         {rawMessage && !isLocked && !isNotInstalled && !isNetworkMismatch && (
-          <div className="rounded-lg border-2 border-ink bg-white/70 p-2.5 font-mono text-[11px] leading-tight text-ink/75 break-words">
+          <div className="rounded-lg border-2 border-ink bg-cream/70 p-2.5 font-mono text-[11px] leading-tight text-ink/75 break-words">
             {rawMessage}
           </div>
         )}

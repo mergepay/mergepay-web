@@ -150,7 +150,7 @@ export function ExpenseCard({
             <span
               aria-hidden="true"
               className={`flex h-6 w-6 items-center justify-center rounded-md border-2 border-ink transition-colors ${
-                selected ? "bg-lime shadow-brutal-sm" : "bg-white"
+                selected ? "bg-lime shadow-brutal-sm" : "bg-paper"
               }`}
             >
               {selected && <Check className="h-4 w-4" strokeWidth={3} />}
@@ -203,7 +203,7 @@ export function ExpenseCard({
           {editing && (
             <form
               onSubmit={saveEdit}
-              className="mb-3 space-y-2 rounded-xl border-2 border-ink bg-white p-3"
+              className="mb-3 space-y-2 rounded-xl border-2 border-ink bg-cream p-3"
               aria-label={`Edit expense "${expense.title}"`}
             >
               <div>
@@ -380,7 +380,7 @@ function ShareBreakdownGrid({
             aria-rowindex={index + 2}
             data-testid="expense-share"
             data-user-id={share.userId}
-            className="flex items-center justify-between gap-2 rounded-lg border-2 border-ink bg-white px-3 py-1.5"
+            className="flex items-center justify-between gap-2 rounded-lg border-2 border-ink bg-cream px-3 py-1.5"
           >
             <span
               role="gridcell"

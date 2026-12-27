@@ -102,7 +102,7 @@ export class ErrorBoundary extends Component<Props, State> {
               </Button>
               {this.state.showDetails && (
                 <div id="mergepay-error-details" role="status"
-                  className="max-h-40 overflow-auto break-words rounded-xl border-2 border-ink bg-white p-3 font-mono text-xs text-ink/80">
+                  className="max-h-40 overflow-auto break-words rounded-xl border-2 border-ink bg-paper p-3 font-mono text-xs text-ink/80">
                   {process.env.NODE_ENV === "production"
                     ? "An unexpected rendering error occurred. Reload the page if retrying does not help."
                     : `${this.state.error.name}: ${this.state.error.message}`}

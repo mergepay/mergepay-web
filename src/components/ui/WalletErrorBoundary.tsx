@@ -49,7 +49,7 @@ export function WalletErrorFallback({ error, onRetry, onReload, className = "" }
         </div>
 
         {error && (
-          <div className="rounded-lg border-2 border-ink bg-white p-2.5 font-mono text-xs text-ink/90">
+          <div className="rounded-lg border-2 border-ink bg-paper p-2.5 font-mono text-xs text-ink/90">
             {process.env.NODE_ENV === "production"
               ? "Details were logged for support."
               : error.message}
@@ -61,7 +61,7 @@ export function WalletErrorFallback({ error, onRetry, onReload, className = "" }
             href="https://www.freighter.app/"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center rounded-lg border-2 border-ink bg-white px-3 py-1.5 text-xs font-bold text-ink shadow-brutal-sm hover:bg-cream"
+            className="inline-flex items-center rounded-lg border-2 border-ink bg-cream px-3 py-1.5 text-xs font-bold text-ink shadow-brutal-sm hover:bg-butter-pale"
           >
             Install / Unlock Freighter
           </a>

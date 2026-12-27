@@ -13,7 +13,7 @@ export function ToastProvider() {
       position="bottom-right"
       toastOptions={{
         className:
-          "animate-fade-in !bg-cream !text-ink !border-[3px] !border-ink !rounded-2xl !shadow-[4px_4px_0_0_#18130E] !font-bold",
+          "animate-fade-in !bg-cream !text-ink !border-[3px] !border-ink !rounded-2xl !shadow-brutal !font-bold",
       }}
     />
   );
